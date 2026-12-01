@@ -6,8 +6,12 @@ function epApiActor_(name,role) {
 }
 function epApiAction_(action,body) {
   if(action==='epPlanPing')return {success:true};
+  if(action==='mutateCombo5Plan'){
+    if(!['create','update','cancel','close'].includes(body.mode))throw Error('Thao tác kế hoạch không hợp lệ.');
+    return combo5MutationCore_(epApiActor_(body.actor,'admin'),body.payload,body.mode);
+  }
   if(action==='mutateEpMangInPlan'){
-    if(!['create','update','cancel'].includes(body.mode))throw Error('Thao tác kế hoạch không hợp lệ.');
+    if(!['create','update','cancel','close'].includes(body.mode))throw Error('Thao tác kế hoạch không hợp lệ.');
     return epBoxMutationCore_(epApiActor_(body.actor,'admin'),body.payload,body.mode);
   }
   const actor=epApiActor_(body.actor,'worker');
@@ -38,6 +42,7 @@ function epWorkerExportCore_(session,payload) {
     epBoxSchema_();payload=payload||{};
     const pt=epBoxRead_(SHEET_KE_HOACH_EP_MANG_IN,EP_BOX_PARENT_EXTRA_),dt=epBoxRead_(EP_BOX_DETAIL_SHEET_,EP_BOX_DETAIL_HEADERS_);
     const found=pt.rows.filter(p=>p.IdEpMangIn===epBoxText_(payload.IdEpMangIn));if(found.length!==1)throw Error('Không tìm thấy đúng một kế hoạch ép màng in.');const parent=found[0];
+    if(parent.cheDoKeHoach==='PHAT_SINH')throw Error('Kế hoạch phát sinh nhận thùng trực tiếp tại WinForms, không xuất cả kế hoạch ở đây.');
     if(Number(payload.phienBan)!==Number(parent.phienBan))throw Error('Kế hoạch đã thay đổi. Tải lại và quét theo danh sách mới.');
     if(epBoxClosed_(parent))throw Error('Kế hoạch đã hủy hoặc hoàn thành.');
     const details=epExportDetails_(parent,dt.rows),ids=epExportScanIds_(details,payload.scannedIds);
@@ -46,7 +51,7 @@ function epWorkerExportCore_(session,payload) {
     let intent;
     if(parent.noiDungLenhXuat){intent=JSON.parse(parent.noiDungLenhXuat);if(intent.revision!==Number(parent.phienBan)||intent.plan!==parent.IdEpMangIn||intent.boxes.length!==ids.length||!intent.boxes.every(b=>ids.includes(b.id)))throw Error('Lệnh xuất chưa hoàn tất không khớp kế hoạch.');}
     else {
-      const stock=epExportStock_(),holds=epBoxReservations_(pt.rows,dt.rows);
+      const stock=epExportStock_(),holds=epBoxAllReservations_(pt.rows,dt.rows);
       epBoxValidate_(parent.maSanPham,Number(parent.soLuongViKeHoach),ids,stock,new Map([...holds].filter(([id,plan])=>plan!==parent.IdEpMangIn)));
       const now=nowText_();intent={id:'XEMI'+Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyyMMddHHmmssSSS')+'_'+Utilities.getUuid().slice(0,8),plan:parent.IdEpMangIn,revision:Number(parent.phienBan),actor:session.useName,time:now,boxes:ids.map(id=>{const s=stock.find(s=>s.IdThungDungVi===id);return {id,remaining:Number(s.soLuongViDaLap),issued:Number(s.daXuat||0),time:epExportTime_(s.thoiGianXuat),afterTime:epExportTime_(s.thoiGianXuat)||now};})};
       if(intent.boxes.some(b=>!Number.isSafeInteger(b.issued)||b.issued<0||!Number.isSafeInteger(b.issued+b.remaining)))throw Error('Số lượng vỉ không hợp lệ.');
@@ -67,6 +72,7 @@ function epWorkerReportCore_(session,payload) {
   try {
     const pt=epBoxRead_(SHEET_KE_HOACH_EP_MANG_IN,getKeHoachEpMangInHeaders_()),parent=epBoxParent_(pt.rows,payload&&payload.STT),qty=Number(payload&&payload.soLuongThucHien);
     if(epBoxClosed_(parent))throw Error('Kế hoạch đã hủy hoặc hoàn thành.');
+    if(parent.cheDoKeHoach==='PHAT_SINH')throw Error('Kế hoạch phát sinh ghi kết quả từng thùng tại WinForms.');
     if(parent.IdEpMangIn&&!parent.IdXuatEpMangIn)throw Error('Phải quét đủ và xác nhận xuất thùng trước khi báo cáo.');
     if(!Number.isSafeInteger(qty)||qty<0)throw Error('Số lượng vỉ thực hiện phải là số nguyên không âm.');
     const note=epBoxText_(payload.ghiChu);if(note.length>10000)throw Error('Ghi chú quá dài.');

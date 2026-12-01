@@ -29,7 +29,7 @@ namespace CanScadaVienTreoBC.Services
         {
             if (days != 2 && days != 5) throw new ArgumentOutOfRangeException("days");
             // Plan/issue state lives in the existing stock write API, not the legacy read API.
-            string url = BuildWriteUrl("getScadaEpMangInPlans") + "&days=" + days;
+            string url = BuildWriteUrl("getProductionPlans") + "&days=" + days;
             using (var client = new HttpClient())
             {
                 client.Timeout = TimeSpan.FromSeconds(90);
@@ -42,6 +42,25 @@ namespace CanScadaVienTreoBC.Services
                 if (!(response["plans"] is JArray)) throw new Exception("API thiếu danh sách kế hoạch ép màng in.");
                 if (!(response["trace"] is JObject)) throw new Exception("API thiếu dữ liệu truy xuất của các thùng kế hoạch.");
                 return response.ToObject<ScadaEpMangInPlansData>();
+            }
+        }
+
+        public async Task<JObject> ProductionPlanRequestAsync(string action, Dictionary<string, object> body)
+        {
+            if (action != "previewProductionBox" && action != "receiveProductionBox" && action != "saveProductionResult")
+                throw new ArgumentException("Thao tác sản xuất không hợp lệ.");
+            using (var client = new HttpClient())
+            using (var content = new StringContent(JsonConvert.SerializeObject(body), Encoding.UTF8, "application/json"))
+            {
+                client.Timeout = TimeSpan.FromSeconds(120);
+                var response = await client.PostAsync(BuildWriteUrl(action), content);
+                string json = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode || (json ?? "").TrimStart().StartsWith("<"))
+                    throw new Exception("Không kết nối được API nhận thùng. Hãy thử lại cùng thùng; không tạo kế hoạch khác.");
+                var result = JObject.Parse(json);
+                if (result["success"] == null || !result["success"].Value<bool>())
+                    throw new Exception(Convert.ToString(result["message"] ?? result["error"]) ?? "API nhận thùng báo lỗi.");
+                return result;
             }
         }
 

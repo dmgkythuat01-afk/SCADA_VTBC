@@ -315,6 +315,7 @@ function doGet(e) {
       });
     }
 
+    if (action === "getProductionPlans") return jsonResponse_(getProductionPlans_(getParam_(e, "days")));
     if (action === "getScadaEpMangInPlans") {
       return jsonResponse_(getScadaEpMangInPlans_(getParam_(e, "days")));
     }
@@ -377,8 +378,11 @@ function doPost(e) {
 
     if (action === "updateViStockLocations") return jsonResponse_(epViSaveLocations_(body));
 
-    if (['epPlanPing','mutateEpMangInPlan','exportEpMangInPlan','reportEpMangInPlan'].indexOf(action) !== -1) return jsonResponse_(epApiAction_(action,body));
+    if (['epPlanPing','mutateEpMangInPlan', 'mutateCombo5Plan','exportEpMangInPlan','reportEpMangInPlan'].indexOf(action) !== -1) return jsonResponse_(epApiAction_(action,body));
 
+    if (action === "previewProductionBox") return jsonResponse_(openReceiveAction_(body,false));
+    if (action === "receiveProductionBox") return jsonResponse_(openReceiveAction_(body,true));
+    if (action === "saveProductionResult") return jsonResponse_(openSaveResult_(body.kind,body.actor,body.payload));
     if (action === "saveEpMangIn") {
       return jsonResponse_(saveEpMangIn_(body));
     }
@@ -1835,12 +1839,14 @@ function getScadaEpMangInPlans_(days) {
   const today=Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyy-MM-dd');
   const start=new Date(today+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-(Number(days)-1));
   const from=start.toISOString().slice(0,10),tables=epBoxTables_(),seen=new Set();
+  let fifoData=null;
   const plans=tables.parents.filter(p=>{
     const date=scadaEpDate_(p.thoiGianTao);
     return p.IdEpMangIn && !scadaEpCancelled_(p) && date>=from && date<=today;
   }).map(p=>{
     const id=String(p.IdEpMangIn).trim();if(seen.has(id))throw Error('Trùng mã kế hoạch ép màng in: '+id);seen.add(id);
-    return {...p,IdEpMangIn:id,items:scadaEpDetails_(p,tables.details)};
+    if(!fifoData)fifoData=scadaEpFifoData_();
+    return {...p,IdEpMangIn:id,items:scadaEpFifoState_(scadaEpDetails_(p,tables.details),fifoData)};
   }).sort((a,b)=>Number(b.STT)-Number(a.STT));
   return {success:true,fromDate:from,toDate:today,plans:epBoxSerialize_(plans),trace:epBoxSerialize_(scadaEpTrace_(plans))};
 }
@@ -1875,6 +1881,7 @@ function scadaEpAssertIssued_(id,revision,boxIds) {
     if(!box)throw Error('Sai thùng: '+value+' không thuộc kế hoạch đã chọn.');
     if(!box.daXuat)throw Error('Thùng '+value+' chưa được xác nhận xuất theo kế hoạch.');
   });
+  scadaEpAssertFifo_(details,boxIds);
   return plan;
 }
 
@@ -1898,6 +1905,21 @@ const EP_BOX_PARENT_EXTRA_ = ['IdEpMangIn','phienBan','maYeuCau','thoiGianCapNha
 const EP_BOX_DETAIL_HEADERS_ = ['IdEpMangIn','STTKeHoach','phienBan','IdThungDungVi','IdLapVi','maSanPham','tenSanPham','ngaySanXuat','viTriKho','soLuongViKhiChon','trangThaiXuat','soLuongViDaXuat','thoiGianXuat','nguoiXuat','daXuatKhiChon','maYeuCau','noiDungYeuCau','IdXuatEpMangIn'];
 
 function epBoxText_(v) { return String(v == null ? '' : v).trim(); }
+function epBoxProductionDate_(value) {
+  if(Object.prototype.toString.call(value)==='[object Date]')return isNaN(value.getTime())?'':Utilities.formatDate(value,'Asia/Ho_Chi_Minh','yyyy-MM-dd');
+  const text=epBoxText_(value);let iso='';
+  if(/^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/i.test(text)){if(!epBoxProductionDate_(text.slice(0,10)))return '';const date=new Date(text);return isNaN(date.getTime())?'':Utilities.formatDate(date,'Asia/Ho_Chi_Minh','yyyy-MM-dd');}
+  const yearFirst=text.match(/^(\d{4}-\d{2}-\d{2})(?:$|[ T])/),dayFirst=text.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:$|\s)/);
+  if(yearFirst)iso=yearFirst[1];else if(dayFirst)iso=dayFirst[3]+'-'+dayFirst[2].padStart(2,'0')+'-'+dayFirst[1].padStart(2,'0');
+  if(!iso)return '';const date=new Date(iso+'T00:00:00Z');return !isNaN(date.getTime())&&date.toISOString().slice(0,10)===iso?iso:'';
+}
+function epBoxAssertFifo_(product,ids,stocks,holds) {
+  const selected=new Set(ids.map(epBoxText_)),available=stocks.filter(s=>epBoxText_(s.maSanPham)===product&&Number(s.soLuongViDaLap)>0&&!holds.has(epBoxText_(s.IdThungDungVi))).map(s=>({...s,date:epBoxProductionDate_(s.ngaySanXuat)}));
+  const unknown=available.find(s=>!s.date);if(unknown)throw Error('Thùng '+unknown.IdThungDungVi+' thiếu hoặc sai ngày sản xuất. Cần cập nhật ngày trước khi chọn theo thứ tự cũ nhất.');
+  const dates=available.filter(s=>selected.has(epBoxText_(s.IdThungDungVi))).map(s=>s.date).sort(),newest=dates[dates.length-1];
+  const older=available.filter(s=>s.date<newest&&!selected.has(epBoxText_(s.IdThungDungVi))).sort((a,b)=>a.date.localeCompare(b.date)||String(a.IdThungDungVi).localeCompare(String(b.IdThungDungVi)));
+  if(older.length){const first=older[0],display=first.date.slice(8,10)+'/'+first.date.slice(5,7)+'/'+first.date.slice(0,4);throw Error('Còn '+older.filter(s=>s.date===first.date).length+' thùng ngày sản xuất '+display+' chưa được chọn (ví dụ '+first.IdThungDungVi+'). Phải chọn hết ngày cũ trước khi thêm ngày mới.');}
+}
 function epBoxRequests_(p) { const history=JSON.parse(p.lichSuYeuCau||'[]');if(!Array.isArray(history))throw Error('Lịch sử yêu cầu kế hoạch không hợp lệ.');return history; }
 function epBoxClosed_(p) { return !!p.thoiGianHuy||/^(Hủy kế hoạch|Đã hủy|Hủy|Hoàn thành|Đã hoàn thành)$/i.test(epBoxText_(p.trangThai)); }
 function epBoxReservations_(parents, details, exceptId) {
@@ -1907,6 +1929,11 @@ function epBoxReservations_(parents, details, exceptId) {
     const box=epBoxText_(d.IdThungDungVi);if(!box)throw Error('Chi tiết kế hoạch thiếu mã thùng.');
     if(holds.has(box))throw Error('Trùng giữ thùng '+box+' trong kế hoạch.');holds.set(box,id);
   });return holds;
+}
+function epBoxAllReservations_(parents,details,exceptId) {
+  const comboParents=epBoxRead_('KeHoachDongThungCombo5',['IdDongThungCombo5','phienBan','trangThai'],true).rows;
+  const comboDetails=epBoxRead_('ChiTietKeHoachDongThungCombo5',['IdDongThungCombo5','phienBan','IdThungDungVi'],true).rows;
+  return epBoxReservations_(parents.concat(comboParents.map(p=>({...p,IdEpMangIn:p.IdDongThungCombo5}))),details.concat(comboDetails.map(d=>({...d,IdEpMangIn:d.IdDongThungCombo5}))),exceptId);
 }
 function epBoxValidate_(product,quantity,ids,stocks,holds) {
   if(!epBoxText_(product))throw Error('Vui lòng chọn sản phẩm.');
@@ -1957,8 +1984,8 @@ function epBoxPlans_(tables) {
   })).sort((a,b)=>Number(b.STT)-Number(a.STT)));
 }
 function getEpMangInBoxData(token) {
-  requireAdmin_(token);const tables=epBoxTables_(),holds=epBoxReservations_(tables.parents,tables.details);
-  return {success:true,plans:epBoxPlans_(tables),boxes:epBoxSerialize_(epBoxStock_().filter(s=>s.soLuongViDaLap>0&&s.maSanPham).map(s=>({...s,giuChoKeHoach:holds.get(epBoxText_(s.IdThungDungVi))||''})))};
+  requireAdmin_(token);const tables=epBoxTables_(),holds=epBoxAllReservations_(tables.parents,tables.details);
+  return {success:true,plans:epBoxPlans_(tables),boxes:epBoxSerialize_(epBoxStock_().filter(s=>s.soLuongViDaLap>0&&s.maSanPham).map(s=>({...s,ngaySanXuatSort:epBoxProductionDate_(s.ngaySanXuat),giuChoKeHoach:holds.get(epBoxText_(s.IdThungDungVi))||''})).sort((a,b)=>(a.ngaySanXuatSort||'9999').localeCompare(b.ngaySanXuatSort||'9999')||String(a.IdThungDungVi).localeCompare(String(b.IdThungDungVi))))};
 }
 function epBoxAssertEditable_(parent,details,stocks) {
   if(parent.noiDungLenhXuat||parent.IdXuatEpMangIn)throw Error('Kế hoạch đang xuất hoặc đã xuất, không thể sửa/hủy.');
@@ -1990,6 +2017,7 @@ function epBoxMutation_(token,payload,mode) {
   const session=requireAdmin_(token);return callEpPlanApi_('mutateEpMangInPlan',{actor:session.useName,mode,payload});
 }
 function epBoxMutationCore_(session,payload,mode) {
+  if(typeof openHandles_==='function'&&openHandles_('film',payload,mode))return openPlanMutation_('film',session,payload,mode);
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try {
     epBoxSchema_();const pt=epBoxRead_(SHEET_KE_HOACH_EP_MANG_IN,getKeHoachEpMangInHeaders_().concat(EP_BOX_PARENT_EXTRA_)),dt=epBoxRead_(EP_BOX_DETAIL_SHEET_,EP_BOX_DETAIL_HEADERS_),stocks=epBoxStock_();
@@ -2011,7 +2039,8 @@ function epBoxMutationCore_(session,payload,mode) {
       return {success:true,message:'Đã hủy kế hoạch và nhả các thùng đang giữ.',plans:epBoxPlans_()};
     }
     const product=epBoxText_(payload.maSanPham),qty=Number(payload.soLuongKeHoach),p=getSimplePlanProductByMa_(product);if(!p)throw Error('Không tìm thấy sản phẩm.');
-    const selected=epBoxValidate_(product,qty,payload.items,stocks,epBoxReservations_(pt.rows,dt.rows,parent&&parent.IdEpMangIn));
+    const selected=epBoxValidate_(product,qty,payload.items,stocks,epBoxAllReservations_(pt.rows,dt.rows,parent&&parent.IdEpMangIn));
+    epBoxAssertFifo_(product,payload.items,stocks,epBoxAllReservations_(pt.rows,dt.rows,parent&&parent.IdEpMangIn));
     const id=parent&&parent.IdEpMangIn||'EMI'+Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyyMMddHHmmssSSS')+'_'+Utilities.getUuid().slice(0,8);
     const stt=parent?Number(parent.STT):Math.max(0,...pt.rows.map(p=>Number(p.STT)||0))+1;
     // Include inactive orphan revisions after a previous failed write when choosing the next revision.
@@ -2023,7 +2052,8 @@ function epBoxMutationCore_(session,payload,mode) {
     // lock; they must not silently convert a stale selection into a new plan.
     const freshStock=epBoxStock_(),freshParents=epBoxRead_(SHEET_KE_HOACH_EP_MANG_IN,getKeHoachEpMangInHeaders_()).rows;
     if(parent)epBoxAssertEditable_(epBoxParent_(freshParents,parent.STT),dt.rows,freshStock);
-    epBoxValidate_(product,qty,payload.items,freshStock,epBoxReservations_(freshParents,dt.rows,parent&&parent.IdEpMangIn));
+    epBoxValidate_(product,qty,payload.items,freshStock,epBoxAllReservations_(freshParents,dt.rows,parent&&parent.IdEpMangIn));
+    epBoxAssertFifo_(product,payload.items,freshStock,epBoxAllReservations_(freshParents,dt.rows,parent&&parent.IdEpMangIn));
     selected.forEach(old=>{const fresh=freshStock.find(s=>s.IdThungDungVi===old.IdThungDungVi);if(Number(fresh.soLuongViDaLap)!==Number(old.soLuongViDaLap)||Number(fresh.daXuat||0)!==Number(old.daXuat||0))throw Error('Tồn thùng '+old.IdThungDungVi+' đã thay đổi. Vui lòng tải lại.');});
     const history=JSON.stringify((parent?epBoxRequests_(parent):[]).concat([{maYeuCau:request,noiDungYeuCau:signature}]));if(history.length>45000)throw Error('Kế hoạch đã có quá nhiều lần sửa. Vui lòng tạo kế hoạch mới.');
     const changes={STT:stt,maSanPham:p.maSanPham,tenSanPham:p.tenSanPham,soLuongViKeHoach:qty,IdEpMangIn:id,phienBan:revision,maYeuCau:request,thoiGianCapNhat:now,nguoiCapNhat:session.useName||'',lichSuYeuCau:history};
@@ -2041,8 +2071,12 @@ function epApiActor_(name,role) {
 }
 function epApiAction_(action,body) {
   if(action==='epPlanPing')return {success:true};
+  if(action==='mutateCombo5Plan'){
+    if(!['create','update','cancel','close'].includes(body.mode))throw Error('Thao tác kế hoạch không hợp lệ.');
+    return combo5MutationCore_(epApiActor_(body.actor,'admin'),body.payload,body.mode);
+  }
   if(action==='mutateEpMangInPlan'){
-    if(!['create','update','cancel'].includes(body.mode))throw Error('Thao tác kế hoạch không hợp lệ.');
+    if(!['create','update','cancel','close'].includes(body.mode))throw Error('Thao tác kế hoạch không hợp lệ.');
     return epBoxMutationCore_(epApiActor_(body.actor,'admin'),body.payload,body.mode);
   }
   const actor=epApiActor_(body.actor,'worker');
@@ -2073,6 +2107,7 @@ function epWorkerExportCore_(session,payload) {
     epBoxSchema_();payload=payload||{};
     const pt=epBoxRead_(SHEET_KE_HOACH_EP_MANG_IN,EP_BOX_PARENT_EXTRA_),dt=epBoxRead_(EP_BOX_DETAIL_SHEET_,EP_BOX_DETAIL_HEADERS_);
     const found=pt.rows.filter(p=>p.IdEpMangIn===epBoxText_(payload.IdEpMangIn));if(found.length!==1)throw Error('Không tìm thấy đúng một kế hoạch ép màng in.');const parent=found[0];
+    if(parent.cheDoKeHoach==='PHAT_SINH')throw Error('Kế hoạch phát sinh nhận thùng trực tiếp tại WinForms, không xuất cả kế hoạch ở đây.');
     if(Number(payload.phienBan)!==Number(parent.phienBan))throw Error('Kế hoạch đã thay đổi. Tải lại và quét theo danh sách mới.');
     if(epBoxClosed_(parent))throw Error('Kế hoạch đã hủy hoặc hoàn thành.');
     const details=epExportDetails_(parent,dt.rows),ids=epExportScanIds_(details,payload.scannedIds);
@@ -2081,7 +2116,7 @@ function epWorkerExportCore_(session,payload) {
     let intent;
     if(parent.noiDungLenhXuat){intent=JSON.parse(parent.noiDungLenhXuat);if(intent.revision!==Number(parent.phienBan)||intent.plan!==parent.IdEpMangIn||intent.boxes.length!==ids.length||!intent.boxes.every(b=>ids.includes(b.id)))throw Error('Lệnh xuất chưa hoàn tất không khớp kế hoạch.');}
     else {
-      const stock=epExportStock_(),holds=epBoxReservations_(pt.rows,dt.rows);
+      const stock=epExportStock_(),holds=epBoxAllReservations_(pt.rows,dt.rows);
       epBoxValidate_(parent.maSanPham,Number(parent.soLuongViKeHoach),ids,stock,new Map([...holds].filter(([id,plan])=>plan!==parent.IdEpMangIn)));
       const now=nowText_();intent={id:'XEMI'+Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyyMMddHHmmssSSS')+'_'+Utilities.getUuid().slice(0,8),plan:parent.IdEpMangIn,revision:Number(parent.phienBan),actor:session.useName,time:now,boxes:ids.map(id=>{const s=stock.find(s=>s.IdThungDungVi===id);return {id,remaining:Number(s.soLuongViDaLap),issued:Number(s.daXuat||0),time:epExportTime_(s.thoiGianXuat),afterTime:epExportTime_(s.thoiGianXuat)||now};})};
       if(intent.boxes.some(b=>!Number.isSafeInteger(b.issued)||b.issued<0||!Number.isSafeInteger(b.issued+b.remaining)))throw Error('Số lượng vỉ không hợp lệ.');
@@ -2102,6 +2137,7 @@ function epWorkerReportCore_(session,payload) {
   try {
     const pt=epBoxRead_(SHEET_KE_HOACH_EP_MANG_IN,getKeHoachEpMangInHeaders_()),parent=epBoxParent_(pt.rows,payload&&payload.STT),qty=Number(payload&&payload.soLuongThucHien);
     if(epBoxClosed_(parent))throw Error('Kế hoạch đã hủy hoặc hoàn thành.');
+    if(parent.cheDoKeHoach==='PHAT_SINH')throw Error('Kế hoạch phát sinh ghi kết quả từng thùng tại WinForms.');
     if(parent.IdEpMangIn&&!parent.IdXuatEpMangIn)throw Error('Phải quét đủ và xác nhận xuất thùng trước khi báo cáo.');
     if(!Number.isSafeInteger(qty)||qty<0)throw Error('Số lượng vỉ thực hiện phải là số nguyên không âm.');
     const note=epBoxText_(payload.ghiChu);if(note.length>10000)throw Error('Ghi chú quá dài.');
@@ -2158,6 +2194,50 @@ function epViSaveLocations_(body){
   }finally{lock.releaseLock();}
 }
 
+/* FIFO is scoped to the current plan and compares production calendar dates only. */
+function scadaEpFifoData_() {
+  const key=v=>String(v||'').trim().toLowerCase();
+  const stock=new Map();
+  epBoxRead_('KetQuaLapVi',['IdThungDungVi','ngaySanXuat'],true).rows.forEach(row=>{
+    const id=key(row.IdThungDungVi);if(!id)return;
+    if(stock.has(id))throw Error('Trùng mã thùng trong KetQuaLapVi: '+row.IdThungDungVi);
+    stock.set(id,row);
+  });
+  const saved=new Set(epBoxRead_('EpMangIn',['IdThungDungVi'],true).rows.map(row=>key(row.IdThungDungVi)).filter(Boolean));
+  return {stock,saved};
+}
+function scadaEpProductionDate_(value) {
+  let date=scadaEpDate_(value);
+  if(!date){
+    const lot=String(value||'').trim().match(/^NSX(\d{2})(\d{2})(\d{4})DM\d+\.\d+$/i);
+    if(lot)date=lot[3]+'-'+lot[2]+'-'+lot[1];
+  }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
+  const parsed=new Date(date+'T00:00:00Z');
+  return !isNaN(parsed)&&parsed.toISOString().slice(0,10)===date?date:'';
+}
+function scadaEpFifoState_(details,data) {
+  data=data||scadaEpFifoData_();
+  return details.map(box=>{
+    const key=String(box.IdThungDungVi||'').trim().toLowerCase(),row=data.stock.get(key);
+    return {...box,ngaySanXuatFIFO:scadaEpProductionDate_(row&&row.ngaySanXuat),daGhiEpMangIn:data.saved.has(key)};
+  });
+}
+function scadaEpAssertFifo_(details,boxIds) {
+  const state=scadaEpFifoState_(details);
+  const selected=boxIds.map(id=>state.find(box=>box.IdThungDungVi.toLowerCase()===String(id).trim().toLowerCase()));
+  selected.forEach(box=>{if(box.daGhiEpMangIn)throw Error('Thùng '+box.IdThungDungVi+' đã lưu EpMangIn, không được lưu lại.');});
+  const pending=state.filter(box=>!box.daGhiEpMangIn);
+  const unknown=pending.find(box=>!box.ngaySanXuatFIFO);
+  if(unknown)throw Error('Thùng '+unknown.IdThungDungVi+' thiếu hoặc sai ngày sản xuất (NSX). Cần kiểm tra trước khi làm tiếp.');
+  const oldest=pending.map(box=>box.ngaySanXuatFIFO).sort()[0];
+  const remaining=pending.filter(box=>box.ngaySanXuatFIFO===oldest).length;
+  selected.forEach(box=>{
+    if(box.ngaySanXuatFIFO!==oldest)
+      throw Error('Sai thứ tự ngày sản xuất: phải làm hết '+remaining+' thùng ngày '+oldest+' trước. Thùng '+box.IdThungDungVi+' thuộc ngày '+box.ngaySanXuatFIFO+'.');
+  });
+}
+
 function viStockQty_(value) {
   const text=String(value??'').trim(),number=text===''?0:Number(text.replace(/,/g,''));
   if(!Number.isSafeInteger(number)||number<0)throw Error('Số lượng vỉ không hợp lệ: '+text);
@@ -2191,4 +2271,232 @@ function getViStock(token) {
   requireAdmin_(token);
   const stock=viStockRead_('KetQuaLapVi',['IdThungDungVi','IdLapVi','soLuongViDaLap']),plans=viStockRead_('KeHoachLapViVTBC',['IdLapVi','tenSanPham']);
   return {success:true,...viStockProjection_(stock,plans)};
+}
+
+/* Combo-5 carton targets are independent of the source's tray unit. */
+const COMBO5_MAIN_SHEET_='KeHoachDongThungCombo5';
+const COMBO5_DETAIL_SHEET_='ChiTietKeHoachDongThungCombo5';
+const COMBO5_EXTRA_=['IdDongThungCombo5','phienBan','maYeuCau','thoiGianCapNhat','nguoiCapNhat','lichSuYeuCau','thoiGianHuy','nguoiHuy','IdXuatDongThungCombo5','thoiGianXuatCombo5','nguoiXuatCombo5','noiDungLenhXuat'];
+function combo5Headers_(){return ['STT','maSanPham','tenSanPham','soLuongThungKeHoach','thoiGianTao','nguoiTao','trangThai','soLuongThungThucHien','ghiChu','nguoiBaoCao','ThoiGianBaoCao'];}
+function combo5DetailHeaders_(){return EP_BOX_DETAIL_HEADERS_.map(h=>h==='IdEpMangIn'?'IdDongThungCombo5':h==='IdXuatEpMangIn'?'IdXuatDongThungCombo5':h);}
+function combo5Schema_(){const ss=getSpreadsheet_();epBoxEnsureSheet_(ss,COMBO5_MAIN_SHEET_,combo5Headers_().concat(COMBO5_EXTRA_));epBoxEnsureSheet_(ss,COMBO5_DETAIL_SHEET_,combo5DetailHeaders_());}
+function combo5Tables_(){return {parents:epBoxRead_(COMBO5_MAIN_SHEET_,combo5Headers_().concat(COMBO5_EXTRA_),true).rows,details:epBoxRead_(COMBO5_DETAIL_SHEET_,combo5DetailHeaders_(),true).rows};}
+function combo5Holds_(exceptId){const film=epBoxTables_();return epBoxAllReservations_(film.parents,film.details,exceptId);}
+function combo5Plans_(tables){tables=tables||combo5Tables_();return epBoxSerialize_(tables.parents.filter(p=>isWithinLastFiveDays_(p.thoiGianTao)||(p.IdDongThungCombo5&&!epBoxClosed_(p))).map(p=>({...p,trangThai:p.thoiGianHuy?'Hủy kế hoạch':p.trangThai,soLuongKeHoach:Number(p.soLuongThungKeHoach)||0,soLuongThucHien:p.soLuongThungThucHien===''?'':Number(p.soLuongThungThucHien),items:tables.details.filter(d=>d.IdDongThungCombo5===p.IdDongThungCombo5&&Number(d.phienBan)===Number(p.phienBan))})).sort((a,b)=>Number(b.STT)-Number(a.STT)));}
+function combo5Validate_(product,qty,ids,stocks,holds){if(!Number.isSafeInteger(qty)||qty<=0)throw Error('Thùng kế hoạch phải là số nguyên lớn hơn 0.');return epBoxValidate_(product,1,ids,stocks,holds);}
+function combo5AssertEditable_(p,details,stocks){epBoxAssertEditable_({...p,IdEpMangIn:p.IdDongThungCombo5,IdXuatEpMangIn:p.IdXuatDongThungCombo5,soLuongViThucHien:p.soLuongThungThucHien},details.map(d=>({...d,IdEpMangIn:d.IdDongThungCombo5})),stocks);}
+function getCombo5PlanData(token){requireAdmin_(token);const holds=combo5Holds_();return {success:true,plans:combo5Plans_(),boxes:epBoxSerialize_(epBoxStock_().filter(s=>s.soLuongViDaLap>0&&s.maSanPham).map(s=>({...s,ngaySanXuatSort:epBoxProductionDate_(s.ngaySanXuat),giuChoKeHoach:holds.get(epBoxText_(s.IdThungDungVi))||''})).sort((a,b)=>(a.ngaySanXuatSort||'9999').localeCompare(b.ngaySanXuatSort||'9999')||String(a.IdThungDungVi).localeCompare(String(b.IdThungDungVi))))};}
+function combo5Mutation_(token,payload,mode){const session=requireAdmin_(token);return callEpPlanApi_('mutateCombo5Plan',{actor:session.useName,payload,mode});}
+function createKeHoachCombo5(token,payload){return combo5Mutation_(token,payload,'create');}
+function updateKeHoachCombo5(token,payload){return combo5Mutation_(token,payload,'update');}
+function cancelKeHoachCombo5(token,payload){return combo5Mutation_(token,payload,'cancel');}
+function combo5MutationCore_(session,payload,mode) {
+  if(typeof openHandles_==='function'&&openHandles_('combo5',payload,mode))return openPlanMutation_('combo5',session,payload,mode);
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try {
+    combo5Schema_();const pt=epBoxRead_(COMBO5_MAIN_SHEET_,combo5Headers_().concat(COMBO5_EXTRA_)),dt=epBoxRead_(COMBO5_DETAIL_SHEET_,combo5DetailHeaders_()),stocks=epBoxStock_();
+    payload=payload||{};const request=epBoxText_(payload.maYeuCau);
+    if(mode!=='cancel'&&!/^[A-Za-z0-9_-]{16,100}$/.test(request))throw Error('Thiếu mã yêu cầu. Vui lòng tải lại trang.');
+    const signature=JSON.stringify([mode,mode==='create'?'':Number(payload.STT),epBoxText_(payload.maSanPham),Number(payload.soLuongKeHoach),Array.isArray(payload.items)?payload.items.map(epBoxText_).sort():[]]);
+    // Commit request history in the same parent row as its revision. Orphan detail
+    // writes never acknowledge a request; retries still work after later edits.
+    const replay=mode!=='cancel'&&request&&pt.rows.find(p=>epBoxRequests_(p).some(r=>r.maYeuCau===request));
+    if(replay){if(epBoxRequests_(replay).find(r=>r.maYeuCau===request).noiDungYeuCau!==signature)throw Error('Mã yêu cầu đã dùng cho nội dung khác. Vui lòng tải lại.');return {success:true,IdDongThungCombo5:replay.IdDongThungCombo5,message:'Kế hoạch đã được lưu.',plans:combo5Plans_({parents:pt.rows,details:dt.rows})};}
+    let parent=mode==='create'?null:epBoxParent_(pt.rows,payload.STT);
+    if(parent){
+      if(epBoxText_(payload.IdDongThungCombo5)!==epBoxText_(parent.IdDongThungCombo5)||Number(payload.phienBan||0)!==Number(parent.phienBan||0))throw Error('Kế hoạch đã thay đổi. Vui lòng tải lại trước khi sửa/hủy.');
+      combo5AssertEditable_(parent,dt.rows,stocks);
+    }
+    const now=nowText_();
+    if(mode==='cancel'){
+      epBoxWrite_(pt,parent._row,{trangThai:'Hủy kế hoạch',thoiGianHuy:now,nguoiHuy:session.useName||'',thoiGianCapNhat:now,nguoiCapNhat:session.useName||''});
+      return {success:true,message:'Đã hủy kế hoạch và nhả các thùng đang giữ.',plans:combo5Plans_()};
+    }
+    const product=epBoxText_(payload.maSanPham),qty=Number(payload.soLuongKeHoach),p=getSimplePlanProductByMa_(product);if(!p)throw Error('Không tìm thấy sản phẩm.');
+    const selected=combo5Validate_(product,qty,payload.items,stocks,combo5Holds_(parent&&parent.IdDongThungCombo5));
+    epBoxAssertFifo_(product,payload.items,stocks,combo5Holds_(parent&&parent.IdDongThungCombo5));
+    const id=parent&&parent.IdDongThungCombo5||'DTC5'+Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyyMMddHHmmssSSS')+'_'+Utilities.getUuid().slice(0,8);
+    const stt=parent?Number(parent.STT):Math.max(0,...pt.rows.map(p=>Number(p.STT)||0))+1;
+    // Include inactive orphan revisions after a previous failed write when choosing the next revision.
+    const revision=Math.max(Number(parent&&parent.phienBan||0),...dt.rows.filter(d=>d.IdDongThungCombo5===id).map(d=>Number(d.phienBan)||0))+1;
+    const rows=selected.map(s=>({IdDongThungCombo5:id,STTKeHoach:stt,phienBan:revision,IdThungDungVi:s.IdThungDungVi,IdLapVi:s.IdLapVi,maSanPham:p.maSanPham,tenSanPham:p.tenSanPham,ngaySanXuat:s.ngaySanXuat||'',viTriKho:s.viTriKho||s.vitriKho||'',soLuongViKhiChon:s.soLuongViDaLap,trangThaiXuat:'Chờ xuất',soLuongViDaXuat:0,thoiGianXuat:'',nguoiXuat:'',daXuatKhiChon:s.daXuat||0,maYeuCau:request,noiDungYeuCau:signature}));
+    dt.sheet.getRange(dt.sheet.getLastRow()+1,1,rows.length,dt.headers.length).setValues(rows.map(r=>dt.headers.map(h=>r[h]??'')));
+    SpreadsheetApp.flush();
+    // Check again after detail staging. Worker/C# writes are outside this PCN
+    // lock; they must not silently convert a stale selection into a new plan.
+    const freshStock=epBoxStock_(),freshParents=epBoxRead_(COMBO5_MAIN_SHEET_,combo5Headers_()).rows;
+    if(parent)combo5AssertEditable_(epBoxParent_(freshParents,parent.STT),dt.rows,freshStock);
+    combo5Validate_(product,qty,payload.items,freshStock,combo5Holds_(parent&&parent.IdDongThungCombo5));
+    epBoxAssertFifo_(product,payload.items,freshStock,combo5Holds_(parent&&parent.IdDongThungCombo5));
+    selected.forEach(old=>{const fresh=freshStock.find(s=>s.IdThungDungVi===old.IdThungDungVi);if(Number(fresh.soLuongViDaLap)!==Number(old.soLuongViDaLap)||Number(fresh.daXuat||0)!==Number(old.daXuat||0))throw Error('Tồn thùng '+old.IdThungDungVi+' đã thay đổi. Vui lòng tải lại.');});
+    const history=JSON.stringify((parent?epBoxRequests_(parent):[]).concat([{maYeuCau:request,noiDungYeuCau:signature}]));if(history.length>45000)throw Error('Kế hoạch đã có quá nhiều lần sửa. Vui lòng tạo kế hoạch mới.');
+    const changes={STT:stt,maSanPham:p.maSanPham,tenSanPham:p.tenSanPham,soLuongThungKeHoach:qty,IdDongThungCombo5:id,phienBan:revision,maYeuCau:request,thoiGianCapNhat:now,nguoiCapNhat:session.useName||'',lichSuYeuCau:history};
+    if(!parent)Object.assign(changes,{thoiGianTao:now,nguoiTao:session.useName||'',trangThai:'Đã tạo',soLuongThungThucHien:'',ghiChu:'',nguoiBaoCao:'',ThoiGianBaoCao:''});
+    epBoxWrite_(pt,parent?parent._row:pt.sheet.getLastRow()+1,changes);SpreadsheetApp.flush();
+    return {success:true,IdDongThungCombo5:id,message:mode==='create'?'Đã tạo kế hoạch đóng thùng combo 5 và giữ các thùng nguồn đã chọn.':'Đã cập nhật kế hoạch và danh sách thùng.',plans:combo5Plans_()};
+  } finally {lock.releaseLock();}
+}
+
+/* Shared by PCN and the stock API. All mutations use the stock API's lock. */
+const OPEN_RESULT_SHEET_='KetQuaSanXuatTheoKeHoach';
+const OPEN_RESULT_HEADERS_=['maKetQua','congDoan','maKeHoach','phienBan','IdThungDungVi','soLuongVi','soLuongThung','nguoiLuu','thoiGianLuu','noiDungKetQua','trangThai'];
+function closeKeHoachEpMangIn(token,payload){const actor=requireAdmin_(token);return callEpPlanApi_('mutateEpMangInPlan',{actor:actor.useName,payload,mode:'close'});}
+function closeKeHoachCombo5(token,payload){const actor=requireAdmin_(token);return callEpPlanApi_('mutateCombo5Plan',{actor:actor.useName,payload,mode:'close'});}
+function openConfig_(kind){
+  if(kind==='film')return {kind,main:SHEET_KE_HOACH_EP_MANG_IN,detail:EP_BOX_DETAIL_SHEET_,id:'IdEpMangIn',exportId:'IdXuatEpMangIn',target:'soLuongViKeHoach',actual:'soLuongViThucHien',headers:getKeHoachEpMangInHeaders_().concat(EP_BOX_PARENT_EXTRA_),detailHeaders:EP_BOX_DETAIL_HEADERS_,plans:epBoxPlans_};
+  if(kind==='combo5')return {kind,main:COMBO5_MAIN_SHEET_,detail:COMBO5_DETAIL_SHEET_,id:'IdDongThungCombo5',exportId:'IdXuatDongThungCombo5',target:'soLuongThungKeHoach',actual:'soLuongThungThucHien',headers:combo5Headers_().concat(COMBO5_EXTRA_),detailHeaders:combo5DetailHeaders_(),plans:combo5Plans_};
+  throw Error('Công đoạn không hợp lệ.');
+}
+function openSchema_(c){const ss=getSpreadsheet_();epBoxEnsureSheet_(ss,c.main,c.headers.concat(['cheDoKeHoach','ngayDongKeHoach','nguoiDongKeHoach']));epBoxEnsureSheet_(ss,c.detail,c.detailHeaders.concat(['noiDungNhanThung','lyDoNgoaiFIFO']));epBoxEnsureSheet_(ss,OPEN_RESULT_SHEET_,OPEN_RESULT_HEADERS_);}
+function openIs_(p){return p&&p.cheDoKeHoach==='PHAT_SINH';}
+function openTime_(v){return Object.prototype.toString.call(v)==='[object Date]'?Utilities.formatDate(v,'Asia/Ho_Chi_Minh','yyyy-MM-dd HH:mm:ss'):epBoxText_(v);}
+function openHandles_(kind,payload,mode){
+  if(payload&&payload.cheDoKeHoach==='PHAT_SINH'||mode==='close')return true;
+  if(mode==='create')return false;
+  const c=openConfig_(kind);return epBoxRead_(c.main,[],true).rows.some(p=>Number(p.STT)===Number(payload&&payload.STT)&&openIs_(p));
+}
+function openPlanMutation_(kind,actor,payload,mode){
+  const lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const c=openConfig_(kind);openSchema_(c);payload=payload||{};
+    if(!['create','update','cancel','close'].includes(mode))throw Error('Thao tác kế hoạch không hợp lệ.');
+    const pt=epBoxRead_(c.main,c.headers),dt=epBoxRead_(c.detail,c.detailHeaders);
+    const request=epBoxText_(payload.maYeuCau),signature=JSON.stringify([kind,mode,Number(payload.STT)||0,payload.maSanPham,Number(payload.soLuongKeHoach),'PHAT_SINH']);
+    if(mode==='create'||mode==='update'){
+      if(!/^[A-Za-z0-9_-]{16,100}$/.test(request))throw Error('Thiếu mã yêu cầu.');
+      const replay=pt.rows.find(p=>epBoxRequests_(p).some(r=>r.maYeuCau===request));
+      if(replay){if(epBoxRequests_(replay).find(r=>r.maYeuCau===request).noiDungYeuCau!==signature)throw Error('Mã yêu cầu đã dùng cho nội dung khác.');return {success:true,plans:c.plans(),message:'Kế hoạch đã lưu.'};}
+    }
+    const p=mode==='create'?null:epBoxParent_(pt.rows,payload.STT);
+    if(p){
+      if(epBoxText_(payload[c.id])!==p[c.id]||Number(payload.phienBan)!==Number(p.phienBan))throw Error('Kế hoạch đã thay đổi. Tải lại trước khi sửa.');
+      if(!openIs_(p))throw Error('Không thể đổi chế độ kế hoạch đã tạo.');
+      if(epBoxClosed_(p)||p.ngayDongKeHoach)throw Error('Kế hoạch đã đóng hoặc hoàn thành.');
+      const rows=dt.rows.filter(d=>d[c.id]===p[c.id]&&Number(d.phienBan)===Number(p.phienBan));
+      if(mode==='close'){
+        const results=epBoxRead_(OPEN_RESULT_SHEET_,OPEN_RESULT_HEADERS_).rows;
+        if(rows.some(d=>d.trangThaiXuat!=='Đã xuất'||!results.some(r=>r.maKeHoach===p[c.id]&&r.IdThungDungVi===d.IdThungDungVi&&r.trangThai==='Đã lưu')))throw Error('Còn thùng đã nhận nhưng chưa ghi kết quả. Hoàn tất trước khi đóng kế hoạch.');
+        const actual=results.filter(r=>r.congDoan===kind&&r.maKeHoach===p[c.id]&&r.trangThai==='Đã lưu').reduce((n,r)=>n+Number(kind==='combo5'?r.soLuongThung:r.soLuongVi),0);
+        epBoxWrite_(pt,p._row,{[c.actual]:actual,trangThai:'Hoàn thành',ngayDongKeHoach:nowText_(),nguoiDongKeHoach:actor.useName});return {success:true,plans:c.plans(),message:'Đã đóng kế hoạch.'};
+      }
+      if(rows.length)throw Error('Kế hoạch đã nhận thùng, không thể sửa/hủy. Có thể đóng sau khi hoàn tất.');
+      if(mode==='cancel'){epBoxWrite_(pt,p._row,{trangThai:'Hủy kế hoạch',thoiGianHuy:nowText_(),nguoiHuy:actor.useName});return {success:true,plans:c.plans(),message:'Đã hủy kế hoạch.'};}
+    }
+    const product=getSimplePlanProductByMa_(epBoxText_(payload.maSanPham)),qty=Number(payload.soLuongKeHoach);
+    if(!product||!Number.isSafeInteger(qty)||qty<=0)throw Error('Chọn sản phẩm và số lượng kế hoạch nguyên dương.');
+    if(payload.items&&payload.items.length)throw Error('Chế độ phát sinh không chọn trước thùng.');
+    const id=p&&p[c.id]||(kind==='film'?'EMI':'DTC5')+Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyyMMddHHmmssSSS')+'_'+Utilities.getUuid().slice(0,8);
+    const changes={[c.id]:id,STT:p?p.STT:Math.max(0,...pt.rows.map(x=>Number(x.STT)||0))+1,phienBan:Number(p&&p.phienBan||0)+1,cheDoKeHoach:'PHAT_SINH',maSanPham:product.maSanPham,tenSanPham:product.tenSanPham,[c.target]:qty,maYeuCau:request,lichSuYeuCau:JSON.stringify((p?epBoxRequests_(p):[]).concat([{maYeuCau:request,noiDungYeuCau:signature}])),thoiGianCapNhat:nowText_(),nguoiCapNhat:actor.useName};
+    if(changes.lichSuYeuCau.length>45000)throw Error('Lịch sử kế hoạch quá dài.');
+    if(!p)Object.assign(changes,{thoiGianTao:nowText_(),nguoiTao:actor.useName,trangThai:'Đã tạo',[c.actual]:'',nguoiBaoCao:'',ThoiGianBaoCao:''});
+    epBoxWrite_(pt,p?p._row:pt.sheet.getLastRow()+1,changes);return {success:true,plans:c.plans(),message:'Đã lưu kế hoạch nhận thùng phát sinh.'};
+  }finally{lock.releaseLock();}
+}
+function openActor_(name){const actor=epBoxText_(name),rows=epBoxRead_('account',['useName','role']).rows.filter(r=>epBoxText_(r.useName).toLowerCase()===actor.toLowerCase()&&['admin','worker'].includes(epBoxText_(r.role).toLowerCase()));if(rows.length!==1)throw Error('Tài khoản không có quyền nhận thùng.');return {useName:epBoxText_(rows[0].useName)};}
+function openParent_(c,q,allowClosed){const rows=epBoxRead_(c.main,[c.id,'phienBan','maSanPham',c.target]).rows.filter(p=>p[c.id]===epBoxText_(q.id));if(rows.length!==1)throw Error('Không tìm thấy đúng một kế hoạch.');const p=rows[0];if(Number(p.phienBan)!==Number(q.phienBan))throw Error('Kế hoạch đã thay đổi. Tải lại.');if(!allowClosed&&(epBoxClosed_(p)||p.ngayDongKeHoach))throw Error('Kế hoạch đã đóng hoặc hoàn thành.');return p;}
+function openReceive_(kind,name,q,commit){
+  const actor=openActor_(name),lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const c=openConfig_(kind);openSchema_(c);q=q||{};const p=openParent_(c,q);
+    if(!openIs_(p)&&kind==='film')throw Error('Kế hoạch chọn trước cần quét xuất trên app công nhân như hiện tại.');
+    const dt=epBoxRead_(c.detail,c.detailHeaders),details=dt.rows.filter(d=>d[c.id]===p[c.id]&&Number(d.phienBan)===Number(p.phienBan));
+    const stocks=epBoxStock_(),matches=stocks.filter(s=>epBoxText_(s.IdThungDungVi).toLowerCase()===epBoxText_(q.IdThungDungVi).toLowerCase());
+    if(matches.length!==1)throw Error('Không tìm thấy đúng một thùng tồn.');const box=matches[0],id=box.IdThungDungVi;
+    if(box.maSanPham!==p.maSanPham)throw Error('Thùng không thuộc sản phẩm của kế hoạch.');
+    const previous=details.filter(d=>d.IdThungDungVi===id);if(previous.length>1)throw Error('Trùng chi tiết nhận thùng.');
+    const d=previous[0];
+    if(d&&d.noiDungNhanThung){
+      const intent=JSON.parse(d.noiDungNhanThung);if(intent.plan!==p[c.id]||intent.box!==id||intent.revision!==Number(p.phienBan))throw Error('Lệnh nhận thùng không hợp lệ.');
+      if(!commit)return {success:true,daNhan:d.trangThaiXuat==='Đã xuất',canPhucHoi:d.trangThaiXuat!=='Đã xuất',soLuongVi:intent.quantity,IdThungDungVi:id,stamp:'recovery',canhBao:'Thùng đã có lệnh nhận, xác nhận để tiếp tục.'};
+      return openApplyReceive_(c,p,dt,d,intent);
+    }
+    const alreadyPrinted=epBoxRead_('EpMangIn',['IdThungDungVi'],true).rows.some(r=>epBoxText_(r.IdThungDungVi).toLowerCase()===id.toLowerCase());
+    const alreadyReported=epBoxRead_(OPEN_RESULT_SHEET_,OPEN_RESULT_HEADERS_).rows.some(r=>epBoxText_(r.IdThungDungVi).toLowerCase()===id.toLowerCase());
+    if(alreadyPrinted||alreadyReported)throw Error('Thùng đã có kết quả sản xuất trước đó. Cần kiểm tra tồn, không được nhận lại.');
+    if(!openIs_(p)&&!d)throw Error('Thùng không thuộc danh sách đã chọn.');
+    if(!openIs_(p)&&(Number(d.soLuongViKhiChon)!==Number(box.soLuongViDaLap)||Number(d.daXuatKhiChon||0)!==Number(box.daXuat||0)))throw Error('Tồn thùng đã thay đổi so với kế hoạch chọn trước.');
+    const film=epBoxTables_(),holds=epBoxAllReservations_(film.parents,film.details,p[c.id]);
+    epBoxValidate_(p.maSanPham,1,[id],[box],holds);
+    const date=epBoxProductionDate_(box.ngaySanXuat);if(!date)throw Error('Thùng thiếu hoặc sai ngày sản xuất.');
+    const older=stocks.filter(s=>s.maSanPham===p.maSanPham&&Number(s.soLuongViDaLap)>0&&!holds.has(s.IdThungDungVi)&&s.IdThungDungVi!==id).map(s=>({...s,date:epBoxProductionDate_(s.ngaySanXuat)}));
+    if(older.some(s=>!s.date))throw Error('Còn thùng thiếu ngày sản xuất, cần cập nhật trước khi nhận.');
+    const fifo=older.filter(s=>s.date<date).sort((a,b)=>a.date.localeCompare(b.date)||a.IdThungDungVi.localeCompare(b.IdThungDungVi));
+    const total=details.reduce((n,d)=>n+(d.noiDungNhanThung?Number(d.soLuongViDaXuat||d.soLuongViKhiChon)||0:0),0)+Number(box.soLuongViDaLap);
+    const over=kind==='film'&&total>Number(p[c.target]);
+    const warning=(fifo.length?'Còn thùng ngày cũ '+fifo[0].date+' ('+fifo[0].IdThungDungVi+'). Cần ghi lý do nếu nhận thùng mới. ':'')+(over?'Vượt kế hoạch '+(total-Number(p[c.target]))+' vỉ.':'');
+    const stamp=JSON.stringify([p[c.id],Number(p.phienBan),id,Number(box.soLuongViDaLap),Number(box.daXuat||0),date,total,fifo.map(s=>s.IdThungDungVi).sort()]);
+    if(!commit)return {success:true,IdThungDungVi:id,soLuongVi:Number(box.soLuongViDaLap),ngaySanXuat:date,canLyDo:fifo.length>0,vuotKeHoach:over,canhBao:warning,stamp};
+    if(q.stamp!==stamp)throw Error('Thông tin xác nhận đã thay đổi hoặc chưa xác nhận. Quét lại thùng.');
+    if(over&&q.xacNhanVuot!==true)throw Error('Cần xác nhận cảnh báo vượt kế hoạch.');
+    const reason=epBoxText_(q.lyDo);if(fifo.length&&!reason)throw Error('Cần nhập lý do chọn ngoài FIFO.');if(reason.length>2000)throw Error('Lý do quá dài.');
+    const raw=epBoxRead_('KetQuaLapVi',['IdThungDungVi','soLuongViDaLap','daXuat','thoiGianXuat']).rows.find(s=>s.IdThungDungVi===id);
+    const intent={plan:p[c.id],revision:Number(p.phienBan),box:id,quantity:Number(box.soLuongViDaLap),issued:Number(box.daXuat||0),beforeTime:openTime_(raw.thoiGianXuat),afterTime:openTime_(raw.thoiGianXuat)||nowText_(),actor:actor.useName,time:nowText_()};
+    const data={[c.id]:p[c.id],STTKeHoach:p.STT,phienBan:p.phienBan,IdThungDungVi:id,IdLapVi:box.IdLapVi,maSanPham:p.maSanPham,tenSanPham:p.tenSanPham,ngaySanXuat:box.ngaySanXuat||'',soLuongViKhiChon:intent.quantity,daXuatKhiChon:intent.issued,trangThaiXuat:'Đang nhận',noiDungNhanThung:JSON.stringify(intent),lyDoNgoaiFIFO:/^[=+@-]/.test(reason)?"'"+reason:reason};
+    const row=d?d._row:dt.sheet.getLastRow()+1;epBoxWrite_(dt,row,data);SpreadsheetApp.flush();
+    return openApplyReceive_(c,p,dt,{...data,_row:row},intent);
+  }finally{lock.releaseLock();}
+}
+function openApplyReceive_(c,p,dt,d,intent){
+  const st=epBoxRead_('KetQuaLapVi',['IdThungDungVi','soLuongViDaLap','daXuat','thoiGianXuat']),rows=st.rows.filter(s=>s.IdThungDungVi===intent.box);if(rows.length!==1)throw Error('Không tìm thấy đúng một thùng.');const s=rows[0];
+  if(!Number.isSafeInteger(intent.quantity)||intent.quantity<=0||!Number.isSafeInteger(intent.issued)||intent.issued<0||!Number.isSafeInteger(intent.issued+intent.quantity))throw Error('Lệnh nhận có số lượng không hợp lệ.');
+  const after=Number(s.soLuongViDaLap)===0&&Number(s.daXuat)===intent.issued+intent.quantity&&openTime_(s.thoiGianXuat)===intent.afterTime;
+  const recoverable=[intent.quantity,0].includes(Number(s.soLuongViDaLap))&&[intent.issued,intent.issued+intent.quantity].includes(Number(s.daXuat||0))&&[intent.beforeTime,intent.afterTime].includes(openTime_(s.thoiGianXuat));
+  if(!after&&(!recoverable||d.trangThaiXuat==='Đã xuất'))throw Error('Tồn kho đã thay đổi ngoài lệnh nhận. Cần kiểm tra.');
+  if(!after){epBoxWrite_(st,s._row,{soLuongViDaLap:0,daXuat:intent.issued+intent.quantity,thoiGianXuat:intent.afterTime});SpreadsheetApp.flush();}
+  epBoxWrite_(dt,d._row,{trangThaiXuat:'Đã xuất',soLuongViDaXuat:intent.quantity,thoiGianXuat:intent.time,nguoiXuat:intent.actor,[c.exportId]:'NHAN_'+p[c.id]+'_'+intent.box});SpreadsheetApp.flush();
+  return {success:true,daNhan:true,IdThungDungVi:intent.box,soLuongVi:intent.quantity,message:'Đã nhận thùng. Tồn đã xuất một lần.'};
+}
+
+/* Installed in the existing authenticated write API, not a public web endpoint. */
+function openScadaPlan_(kind,p,details){
+  const c=openConfig_(kind),results=epBoxRead_(OPEN_RESULT_SHEET_,[],true).rows;
+  const items=details.filter(d=>d[c.id]===p[c.id]&&Number(d.phienBan)===Number(p.phienBan));
+  const mapped=kind==='film'&&!openIs_(p)?scadaEpFifoState_(scadaEpDetails_(p,details)):items.map(d=>({...d,daXuat:d.trangThaiXuat==='Đã xuất'&&Number(d.soLuongViDaXuat)>0,ngaySanXuatFIFO:epBoxProductionDate_(d.ngaySanXuat),daGhiEpMangIn:results.some(r=>r.congDoan===kind&&r.maKeHoach===p[c.id]&&r.IdThungDungVi===d.IdThungDungVi&&r.trangThai==='Đã lưu')}));
+  return {...p,IdEpMangIn:p[c.id],congDoan:kind,cheDoKeHoach:p.cheDoKeHoach||'CHON_TRUOC',items:mapped};
+}
+function getProductionPlans_(days){
+  if(!['2','5'].includes(String(days)))throw Error('Khoảng ngày không hợp lệ.');
+  const today=Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyy-MM-dd'),start=new Date(today+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-(Number(days)-1));const from=start.toISOString().slice(0,10),plans=[];
+  for(const kind of ['film','combo5']){const c=openConfig_(kind),pt=epBoxRead_(c.main,[],true),dt=epBoxRead_(c.detail,[],true);pt.rows.filter(p=>p[c.id]&&!epBoxClosed_(p)&&!p.ngayDongKeHoach&&(openIs_(p)||epBoxProductionDate_(p.thoiGianTao)>=from&&epBoxProductionDate_(p.thoiGianTao)<=today)).forEach(p=>plans.push(openScadaPlan_(kind,p,dt.rows)));}
+  plans.sort((a,b)=>String(b.thoiGianTao).localeCompare(String(a.thoiGianTao)));
+  return {success:true,plans:epBoxSerialize_(plans),trace:epBoxSerialize_(scadaEpTrace_(plans))};
+}
+function openReceiveAction_(body,commit){
+  const result=openReceive_(body.kind,body.actor,body.payload,commit),c=openConfig_(body.kind),p=openParent_(c,body.payload);
+  return {...result,plan:epBoxSerialize_(openScadaPlan_(body.kind,p,epBoxRead_(c.detail,[],true).rows)),trace:epBoxSerialize_(scadaEpTrace_([{items:[{IdThungDungVi:result.IdThungDungVi}]}]))};
+}
+function openSaveResult_(kind,name,q){
+  const actor=openActor_(name),lock=LockService.getScriptLock();lock.waitLock(30000);
+  try{
+    const c=openConfig_(kind);openSchema_(c);q=q||{};const p=openParent_(c,q,true);
+    if(kind==='film'&&!openIs_(p))throw Error('Kế hoạch chọn thùng trước dùng lưu ép màng in hiện tại.');
+    const details=epBoxRead_(c.detail,c.detailHeaders).rows.filter(d=>d[c.id]===p[c.id]&&Number(d.phienBan)===Number(p.phienBan)&&epBoxText_(d.IdThungDungVi).toLowerCase()===epBoxText_(q.IdThungDungVi).toLowerCase());
+    if(details.length!==1||details[0].trangThaiXuat!=='Đã xuất'||!details[0].noiDungNhanThung)throw Error('Phải nhận thùng trước khi ghi kết quả.');const d=details[0];
+    const rt=epBoxRead_(OPEN_RESULT_SHEET_,OPEN_RESULT_HEADERS_),key=kind+'_'+p[c.id]+'_'+d.IdThungDungVi,found=rt.rows.filter(r=>r.maKetQua===key);if(found.length>1)throw Error('Trùng mã kết quả.');
+    const fields=['noiDungDongTren','noiDungDongDuoi','nhietDoTamTren','nhietDoTamDuoi','giaNhietGio','TocDoCat'];
+    const content={};fields.forEach(k=>content[k]=epBoxText_(q[k]));if(!content.noiDungDongTren||!content.noiDungDongDuoi)throw Error('Thiếu nội dung in.');
+    if(fields.some(k=>content[k].length>2000))throw Error('Nội dung kết quả quá dài.');
+    const cartons=kind==='combo5'?Number(q.soLuongThung):0;if(!Number.isSafeInteger(cartons)||cartons<0||kind==='combo5'&&cartons===0)throw Error('Nhập số thùng combo 5 nguyên dương.');
+    const signature=JSON.stringify([content,cartons]),prior=found[0];
+    if(prior&&JSON.parse(prior.noiDungKetQua).signature!==signature)throw Error('Thùng đã có lệnh lưu kết quả khác. Tải lại để kiểm tra, không lưu trùng.');
+    if(epBoxClosed_(p)||p.ngayDongKeHoach){if(prior&&prior.trangThai==='Đã lưu')return {success:true,insertedRows:0,message:'Kết quả đã lưu trước khi đóng kế hoạch.',plan:epBoxSerialize_(openScadaPlan_(kind,p,epBoxRead_(c.detail,[],true).rows))};throw Error('Kế hoạch đã đóng hoặc hoàn thành.');}
+    const total=rt.rows.filter(r=>r.congDoan===kind&&r.maKeHoach===p[c.id]&&r.maKetQua!==key).reduce((n,r)=>n+Number(kind==='combo5'?r.soLuongThung:r.soLuongVi),0)+(kind==='combo5'?cartons:Number(d.soLuongViDaXuat));
+    if(!prior&&total>Number(p[c.target])&&q.xacNhanVuot!==true)return {success:true,canXacNhanVuot:true,canhBao:'Kết quả '+total+' '+(kind==='combo5'?'thùng':'vỉ')+' vượt kế hoạch '+p[c.target]+'. Vẫn ghi kết quả?'};
+    const data=prior||{maKetQua:key,congDoan:kind,maKeHoach:p[c.id],phienBan:p.phienBan,IdThungDungVi:d.IdThungDungVi,soLuongVi:d.soLuongViDaXuat,soLuongThung:cartons,nguoiLuu:actor.useName,thoiGianLuu:nowText_(),noiDungKetQua:JSON.stringify({signature,content}),trangThai:'Đang ghi'};
+    const row=prior?prior._row:rt.sheet.getLastRow()+1;
+    if(!prior){epBoxWrite_(rt,row,data);SpreadsheetApp.flush();}
+    if(kind==='film'){
+      const film=epBoxRead_('EpMangIn',['IdThungDungVi','noiDungDongTren','noiDungDongDuoi','thoiGianLuu','nguoiLuu']);
+      const exists=film.rows.filter(r=>epBoxText_(r.IdThungDungVi).toLowerCase()===d.IdThungDungVi.toLowerCase());
+      if(exists.length>1)throw Error('Trùng dữ liệu EpMangIn.');
+      const safe=v=>/^[=+@-]/.test(v)?"'"+v:v;
+      const saved={IdThungDungVi:d.IdThungDungVi,...Object.fromEntries(fields.map(k=>[k,safe(content[k])])),thoiGianLuu:data.thoiGianLuu,nguoiLuu:data.nguoiLuu};
+      if(exists.length){if(Object.keys(saved).some(k=>k==='thoiGianLuu'?openTime_(exists[0][k])!==openTime_(saved[k]):epBoxText_(exists[0][k])!==epBoxText_(saved[k])&&epBoxText_(exists[0][k])!==epBoxText_(saved[k]).replace(/^'/,'')))throw Error('EpMangIn đã có kết quả khác, cần kiểm tra.');}
+      else {epBoxWrite_(film,film.sheet.getLastRow()+1,saved);SpreadsheetApp.flush();}
+    }
+    epBoxWrite_(rt,row,{trangThai:'Đã lưu'});SpreadsheetApp.flush();
+    const completed=epBoxRead_(OPEN_RESULT_SHEET_,OPEN_RESULT_HEADERS_).rows.filter(r=>r.maKeHoach===p[c.id]&&r.congDoan===kind&&r.trangThai==='Đã lưu'),actual=completed.reduce((n,r)=>n+Number(kind==='combo5'?r.soLuongThung:r.soLuongVi),0);
+    epBoxWrite_(epBoxRead_(c.main,c.headers),p._row,{[c.actual]:actual,nguoiBaoCao:data.nguoiLuu,ThoiGianBaoCao:data.thoiGianLuu});
+    return {success:true,insertedRows:prior?0:1,message:'Đã lưu kết quả, không trừ tồn lại.',plan:epBoxSerialize_(openScadaPlan_(kind,openParent_(c,q),epBoxRead_(c.detail,[],true).rows))};
+  }finally{lock.releaseLock();}
 }

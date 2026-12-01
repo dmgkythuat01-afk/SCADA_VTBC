@@ -315,6 +315,7 @@ function doGet(e) {
       });
     }
 
+    if (action === "getProductionPlans") return jsonResponse_(getProductionPlans_(getParam_(e, "days")));
     if (action === "getScadaEpMangInPlans") {
       return jsonResponse_(getScadaEpMangInPlans_(getParam_(e, "days")));
     }
@@ -377,8 +378,11 @@ function doPost(e) {
 
     if (action === "updateViStockLocations") return jsonResponse_(epViSaveLocations_(body));
 
-    if (['epPlanPing','mutateEpMangInPlan','exportEpMangInPlan','reportEpMangInPlan'].indexOf(action) !== -1) return jsonResponse_(epApiAction_(action,body));
+    if (['epPlanPing','mutateEpMangInPlan', 'mutateCombo5Plan','exportEpMangInPlan','reportEpMangInPlan'].indexOf(action) !== -1) return jsonResponse_(epApiAction_(action,body));
 
+    if (action === "previewProductionBox") return jsonResponse_(openReceiveAction_(body,false));
+    if (action === "receiveProductionBox") return jsonResponse_(openReceiveAction_(body,true));
+    if (action === "saveProductionResult") return jsonResponse_(openSaveResult_(body.kind,body.actor,body.payload));
     if (action === "saveEpMangIn") {
       return jsonResponse_(saveEpMangIn_(body));
     }
@@ -1835,12 +1839,14 @@ function getScadaEpMangInPlans_(days) {
   const today=Utilities.formatDate(new Date(),'Asia/Ho_Chi_Minh','yyyy-MM-dd');
   const start=new Date(today+'T00:00:00Z');start.setUTCDate(start.getUTCDate()-(Number(days)-1));
   const from=start.toISOString().slice(0,10),tables=epBoxTables_(),seen=new Set();
+  let fifoData=null;
   const plans=tables.parents.filter(p=>{
     const date=scadaEpDate_(p.thoiGianTao);
     return p.IdEpMangIn && !scadaEpCancelled_(p) && date>=from && date<=today;
   }).map(p=>{
     const id=String(p.IdEpMangIn).trim();if(seen.has(id))throw Error('Trùng mã kế hoạch ép màng in: '+id);seen.add(id);
-    return {...p,IdEpMangIn:id,items:scadaEpDetails_(p,tables.details)};
+    if(!fifoData)fifoData=scadaEpFifoData_();
+    return {...p,IdEpMangIn:id,items:scadaEpFifoState_(scadaEpDetails_(p,tables.details),fifoData)};
   }).sort((a,b)=>Number(b.STT)-Number(a.STT));
   return {success:true,fromDate:from,toDate:today,plans:epBoxSerialize_(plans),trace:epBoxSerialize_(scadaEpTrace_(plans))};
 }
@@ -1875,5 +1881,6 @@ function scadaEpAssertIssued_(id,revision,boxIds) {
     if(!box)throw Error('Sai thùng: '+value+' không thuộc kế hoạch đã chọn.');
     if(!box.daXuat)throw Error('Thùng '+value+' chưa được xác nhận xuất theo kế hoạch.');
   });
+  scadaEpAssertFifo_(details,boxIds);
   return plan;
 }

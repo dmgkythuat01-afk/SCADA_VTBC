@@ -117,6 +117,7 @@ function epBoxMutation_(token,payload,mode) {
   const session=requireAdmin_(token);return callEpPlanApi_('mutateEpMangInPlan',{actor:session.useName,mode,payload});
 }
 function epBoxMutationCore_(session,payload,mode) {
+  if(typeof openHandles_==='function'&&openHandles_('film',payload,mode))return openPlanMutation_('film',session,payload,mode);
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try {
     epBoxSchema_();const pt=epBoxRead_(SHEET_KE_HOACH_EP_MANG_IN,getKeHoachEpMangInHeaders_().concat(EP_BOX_PARENT_EXTRA_)),dt=epBoxRead_(EP_BOX_DETAIL_SHEET_,EP_BOX_DETAIL_HEADERS_),stocks=epBoxStock_();

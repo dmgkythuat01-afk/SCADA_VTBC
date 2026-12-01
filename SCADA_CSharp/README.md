@@ -1,5 +1,13 @@
 # SCADA C# WinForms
 
+## Cập nhật 01/12/2026: kế hoạch hai chế độ
+
+PCN có **Chọn thùng trước** và **Nhận thùng phát sinh** cho ép màng in/combo 5. Sau khi build lại WinForms, dùng nút **Tải KH ép màng / Combo 5**, chọn đúng kế hoạch có nhãn công đoạn, quét ID thùng rồi Enter. Kế hoạch phát sinh xem tồn mới nhất và xác nhận nhận/xuất ngay; nếu còn ngày cũ phải ghi lý do, vượt số lượng dự kiến được tiếp tục sau cảnh báo.
+
+Ghi kết quả bằng lựa chọn **Vỉ / Combo 5**. Combo hỏi số thùng thành phẩm (không quy đổi ngầm từ vỉ); dữ liệu lưu riêng trong `KetQuaSanXuatTheoKeHoach`. Ép màng in vẫn ghi sheet `EpMangIn` và có nhật ký kết quả theo kế hoạch. Kế hoạch chọn trước ép màng in giữ luồng xuất công nhân hiện tại. Đóng kế hoạch phát sinh ở PCN sau khi đã ghi kết quả các thùng đã nhận.
+
+Nguồn đã kiểm tra biên dịch và kiểm thử logic; chưa vận hành thử máy quét, PLC hoặc máy in thật. Không đưa token API thật hay các bản sao khôi phục riêng trên máy vào Git.
+
 Mốc sao lưu mã nguồn ngày 26/11/2026, sau khi sửa lỗi trùng `InitializeComponent()`
 và thêm chọn kế hoạch ép màng in, kiểm tra thùng đã xuất trước khi lưu.
 

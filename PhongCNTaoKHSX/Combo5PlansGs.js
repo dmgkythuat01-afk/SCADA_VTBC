@@ -16,6 +16,7 @@ function createKeHoachCombo5(token,payload){return combo5Mutation_(token,payload
 function updateKeHoachCombo5(token,payload){return combo5Mutation_(token,payload,'update');}
 function cancelKeHoachCombo5(token,payload){return combo5Mutation_(token,payload,'cancel');}
 function combo5MutationCore_(session,payload,mode) {
+  if(typeof openHandles_==='function'&&openHandles_('combo5',payload,mode))return openPlanMutation_('combo5',session,payload,mode);
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try {
     combo5Schema_();const pt=epBoxRead_(COMBO5_MAIN_SHEET_,combo5Headers_().concat(COMBO5_EXTRA_)),dt=epBoxRead_(COMBO5_DETAIL_SHEET_,combo5DetailHeaders_()),stocks=epBoxStock_();

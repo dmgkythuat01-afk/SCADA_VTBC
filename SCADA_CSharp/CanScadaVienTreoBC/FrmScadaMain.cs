@@ -128,6 +128,22 @@ namespace CanScadaVienTreoBC
             cbbLuuDL.SelectedIndex = 0;
             KhoiTaoBangDuLieuInDate();
             InitializeEpMangInPlans();
+            ApplyPrintDateEditPermissions();
+        }
+
+        private void ApplyPrintDateEditPermissions()
+        {
+            bool isAdmin = string.Equals((AppSession.Role ?? "").Trim(), "admin", StringComparison.OrdinalIgnoreCase);
+            txtNgayInDateVi.ReadOnly = !isAdmin;
+            txtNoiDungDongDuoiInVi.ReadOnly = !isAdmin;
+            txtNoiDungDongDuoiThung.ReadOnly = !isAdmin;
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            // Recheck when an existing SCADA window is reopened after an account change.
+            ApplyPrintDateEditPermissions();
         }
 
         private void RenderMeTronDaXacNhanGrid(DataTable dt)
@@ -3843,9 +3859,10 @@ namespace CanScadaVienTreoBC
             TraCuuThungViVTBC();
         }
 
-        private void TraCuuThungViVTBC()
+        private async void TraCuuThungViVTBC()
         {
             ClearEpPlanPrintContent();
+            if (!await PrepareProductionBoxAsync()) return;
             if (!ValidateEpPlanBox(true)) return;
             string idThungDungVi =
                 txtIdThungViVTBC.Text?.Trim() ?? "";
@@ -4958,10 +4975,10 @@ namespace CanScadaVienTreoBC
 
             /*
              * Dòng trên
-             * NSX 11072026 DM 2
+             * NSX 110726 DM 2 (năm in 2 chữ số).
              */
             txtNoiDungDongTrenInVi.Text =
-                $"NSX {ngay}{thang}{nam} DM {ca}";
+                $"NSX {ngay}{thang}{nam.Substring(2, 2)} DM {ca}";
 
             /*
              * Tính số ngày từ NSX đến hôm nay
@@ -4997,7 +5014,6 @@ namespace CanScadaVienTreoBC
         private void txtNSXTrenVi_TextChanged(object sender, EventArgs e)
         {
             txtNSXInTrenThung.Clear();
-            txtNSXInTrenThung.Text = txtNSXTrenVi.Text;
 
             txtNoiDungDongDuoiThung.Clear();
 
@@ -5012,7 +5028,7 @@ namespace CanScadaVienTreoBC
              */
             Match match = Regex.Match(
                 text,
-                @"^NSX\s+(\d{8})\s+DM\s+\d+$",
+                @"^NSX\s+(\d{8}|\d{6})\s+DM\s+(\d+)$",
                 RegexOptions.IgnoreCase
             );
 
@@ -5025,7 +5041,7 @@ namespace CanScadaVienTreoBC
 
             if (!DateTime.TryParseExact(
                     ngayText,
-                    "ddMMyyyy",
+                    ngayText.Length == 8 ? "ddMMyyyy" : "ddMMyy",
                     CultureInfo.InvariantCulture,
                     DateTimeStyles.None,
                     out ngaySanXuat))
@@ -5035,6 +5051,9 @@ namespace CanScadaVienTreoBC
 
             int soNgay =
                 (DateTime.Today - ngaySanXuat.Date).Days;
+
+            txtNSXInTrenThung.Text =
+                "NSX " + ngaySanXuat.ToString("ddMMyy") + " DM " + match.Groups[2].Value;
 
             if (soNgay < 0)
                 soNgay = 0;
@@ -5176,8 +5195,8 @@ namespace CanScadaVienTreoBC
                     );
 
                     SaveRowsApiResponse response =
-                        await _googleSheetApiService
-                            .SaveEpMangInAsync(
+                        await SaveSelectedProductionResultAsync(
+                                epPlanToSave,
                                 idThungDungVi,
                                 noiDungDongTren,
                                 noiDungDongDuoi,
@@ -5186,11 +5205,13 @@ namespace CanScadaVienTreoBC
                                 nhietDoTamTren,
                                 nhietDoTamDuoi,
                                 giaNhietGio,
-                                tocDoCat,
-                                epPlanToSave.IdEpMangIn,
-                                epPlanToSave.PhienBan
+                                tocDoCat
                             );
 
+                    MarkEpPlanBoxSaved(epPlanToSave, idThungDungVi);
+
+                    if (epPlanToSave.CongDoan != "combo5")
+                    {
                     ThemDongVaoBangEpMangIn(
                         idThungDungVi,
                         noiDungDongTren,
@@ -5202,6 +5223,7 @@ namespace CanScadaVienTreoBC
                         giaNhietGio,
                         tocDoCat
                     );
+                    }
 
                     AppendLogScada(
                         "Đã lưu dữ liệu EpMangIn. " +
@@ -5212,7 +5234,7 @@ namespace CanScadaVienTreoBC
                     );
 
                     MessageBox.Show(
-                        "Đã lưu dữ liệu ép màng in thành công." +
+                        (epPlanToSave.CongDoan == "combo5" ? "Đã lưu kết quả combo 5 thành công." : "Đã lưu dữ liệu ép màng in thành công.") +
                         Environment.NewLine +
                         Environment.NewLine +
                         "ID thùng vỉ: " +
