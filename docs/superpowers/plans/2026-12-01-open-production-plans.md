@@ -30,4 +30,3 @@ Partial Sheets writes/retries; actor/revision changes during dialogs; source con
 - 118 JS regression tests passed; browser PCN open/fixed create/edit/close and mobile containment passed; new C# rule executable and full active C# source compilation passed. Physical scanner, printer and PLC execution are not part of these checks.
 - Independent review findings fixed: reconcile actuals on close after interrupted aggregation; acknowledge exact completed result retries after close; clear carton cache on a definitely cancelled over-target prompt; recheck captured account/selection around async result saving.
 - Latest active C# changes (print date permissions/format and fixed-plan FIFO/saved-state checks) were preserved and included in the sanitized Git snapshot.
-
