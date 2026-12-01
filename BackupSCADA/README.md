@@ -2,14 +2,14 @@
 
 Project độc lập, tài khoản chạy: **dmg.cokhi01@gmail.com**.
 
-Project đã tải code: https://script.google.com/d/1jF4oZgktB2Oo35Zj06cSeOPQRJMfX1E6s5ReQ7fNbDkOVDpFNocM2P_B/edit
+Project đã tải code: https://script.google.com/d/1bS-weNcsuBjlaOmjyScOmGBD1puHTqSKzyDPyR_zMyHeb_CDr9qmgMcj/edit
 
-Trạng thái bàn giao: code đã tải lên; **chưa có bản backup thật hoặc trigger đang chạy**. Cần tài khoản backup cấp quyền và chạy cài đặt. OAuth hiện tại không cho công cụ sửa quyền chia sẻ nguồn/project, nên cần chủ tài khoản chia sẻ thủ công.
+Trạng thái bàn giao: code đã tải lên project người dùng cung cấp và đối chiếu đúng mã nguồn; **chưa chạy backup hoặc cài trigger từ công cụ**. Cần tài khoản backup cấp quyền và chạy cài đặt.
 
 ## Kích hoạt
 
 1. Chia sẻ file nguồn `1yFlCpC6JzLRmv9hukNw05vYpeYmkhXRcPC-0nCNOjAQ` cho tài khoản backup. Quyền đọc có cho phép sao chép là đủ.
-2. Chủ project chia sẻ quyền sửa project cho tài khoản backup. Đăng nhập tài khoản backup, tạo bản sao project trong Google Drive để tài khoản backup sở hữu bản sao. Hoặc tạo project mới bằng tài khoản backup rồi dán nội dung `Code.js` và `appsscript.json`. Không chỉ dùng project vẫn thuộc tài khoản nguồn nếu muốn độc lập khi mất tài khoản nguồn.
+2. Đảm bảo project thuộc tài khoản backup. Nếu project đã được tạo bằng tài khoản backup thì dùng trực tiếp, không cần tạo bản sao. Nếu vẫn thuộc tài khoản nguồn, tạo bản sao trong tài khoản backup để độc lập khi mất tài khoản nguồn.
 3. Mở project bằng tài khoản backup, chạy `caiDatBackupHangNgay`, chấp nhận quyền Google. Hàm tạo bản backup đầu tiên rồi cài lịch tự động.
 4. Nhật ký chạy sẽ có link bản sao và thư mục `BACKUP_V2_SCADA_VTBC`. Chạy `xemTrangThaiBackup` để kiểm tra lại.
 
