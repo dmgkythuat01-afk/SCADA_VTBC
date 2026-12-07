@@ -54,16 +54,46 @@ for(const [load,state,filter,button] of cases){
  });
 }
 const optionResponse={caSanXuatList:['VIM'],statusList:[],defaultFromDate:'2026-12-01',defaultToDate:'2026-12-07'};
-test('navigation during configuration waits and loads the selected page with defaults',()=>{
+test('navigation during configuration waits for an explicit load with default dates',()=>{
  const h=harness(false);h.run("loadOptions();switchPage('khoan');");assert.equal(h.calls.length,1);
- h.calls[0].success(optionResponse);assert.equal(h.calls.length,2);assert.equal(h.calls[1].method,'getKhoanMoneyRows');assert.equal(h.calls[1].args[1].fromDate,'2026-12-01');
+ h.calls[0].success(optionResponse);assert.equal(h.calls.length,1);h.run('loadKhoanRows()');assert.equal(h.calls.length,2);assert.equal(h.calls[1].method,'getKhoanMoneyRows');assert.equal(h.calls[1].args[1].fromDate,'2026-12-01');
 });
-test('total BGD navigation loads its data',()=>{
- const h=harness();h.run("switchPage('totalBGD')");assert.equal(h.calls.length,1);assert.equal(h.calls[0].method,'getBGDTotalMoneyRows');
+test('total BGD navigation waits for the load button',()=>{
+ const h=harness();h.run("switchPage('totalBGD')");assert.equal(h.calls.length,0);h.run('loadTotalBGDRows()');assert.equal(h.calls.length,1);assert.equal(h.calls[0].method,'getBGDTotalMoneyRows');
 });
 test('configuration response from a previous login is ignored',()=>{
  const h=harness(false);h.run("loadOptions();currentUser={role:'Admin',username:'other'};");h.calls[0].success(optionResponse);assert.equal(h.run('options'),null);assert.equal(h.calls.length,1);
 });
 test('loading separate reports does not invalidate either report',()=>{
  const h=harness();h.run('loadKhoanRows();loadTotalMoneyRows()');h.calls[0].success({rows:[{marker:'khoan'}]});h.calls[1].success({rows:[{marker:'total'}]});assert.equal(h.run('khoanAllRows[0].marker'),'khoan');assert.equal(h.run('totalAllRows[0].marker'),'total');
+});
+
+const pages=['production','khoan','bgd','nhienLieu','nhienLieuBGD','totalBGD','support','total'];
+for(const page of pages)test(page+': opening a menu does not start a report request',()=>{
+ const h=harness();h.run('switchPage('+JSON.stringify(page)+')');assert.equal(h.calls.length,0);
+});
+const controls=[...html.matchAll(/<(?:input|select)\b[^>]*\bid="([^"]+)"[^>]*>/gi)].filter(m=>!m[1].startsWith('edit')&&!m[1].startsWith('login'));
+for(const control of controls)test(control[1]+': changing the filter waits for the load button',()=>{
+ const h=harness();h.document.getElementById(control[1]).value='changed';
+ const handler=control[0].match(/onchange="([^"]*)"/i)?.[1];
+ if(handler)h.run(handler);
+ assert.equal(h.calls.length,0);
+});
+for(const [load,,filter,button]of cases)test(load+': load button submits the chosen filter',()=>{
+ const h=harness();h.document.getElementById(filter).value='2026-11-01';
+ const tag=[...html.matchAll(/<button\b[^>]*>/gi)].find(m=>m[0].includes('id="'+button+'"'))?.[0];
+ const handler=tag?.match(/onclick="([^"]+)"/)?.[1];assert.ok(handler);h.run(handler);
+ assert.equal(h.calls.length,1);assert.ok(Object.values(h.calls[0].args[1]).includes('2026-11-01'));
+});
+for(const [load,ca,state]of [
+ ['loadProductionRows','prodCaSanXuat','productionRows'],
+ ['loadBGDRows','bgdCaSanXuat','bgdRows'],
+ ['loadNhienLieuRows','nlCaSanXuat','nhienLieuRows'],
+ ['loadNhienLieuBGDRows','nlBGDCaSanXuat','nhienLieuBGDRows'],
+ ['loadTotalBGDRows','totalBGDCaSanXuat','totalBGDRows'],
+ ['loadSupportRows','supportCaSanXuat','supportRows']
+])test(load+': a pending response uses filters captured on click',()=>{
+ const h=harness();h.document.getElementById(ca).value='Ca A';h.run(load+'()');
+ h.document.getElementById(ca).value='Ca B';h.calls[0].success({rows:[{caSanXuat:'Ca A',TrangThai:'Đã phê duyệt'}]});
+ assert.equal(h.run(state+'.length'),1);
 });
