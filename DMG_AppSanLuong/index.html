@@ -1,0 +1,2609 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Report sản lượng DMG</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #ccfbf1;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warning: #f59e0b;
+      --shadow: 0 18px 45px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+
+    button,
+    input,
+    select {
+      font-family: inherit;
+    }
+
+    .login-page {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: linear-gradient(135deg, #0f766e, #0f172a);
+    }
+
+    .login-card {
+      width: 420px;
+      max-width: 100%;
+      background: #ffffff;
+      border-radius: 28px;
+      padding: 34px;
+      box-shadow: var(--shadow);
+    }
+
+    .login-logo {
+      width: 68px;
+      height: 68px;
+      border-radius: 24px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 34px;
+      margin-bottom: 18px;
+    }
+
+    h1,
+    h2,
+    h3 {
+      margin: 0;
+    }
+
+    .login-card h1 {
+      font-size: 28px;
+      line-height: 1.25;
+      margin-bottom: 8px;
+    }
+
+    .subtext {
+      color: var(--muted);
+      margin: 0 0 22px;
+      line-height: 1.45;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #334155;
+    }
+
+    input,
+    select {
+      width: 100%;
+      height: 44px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 0 12px;
+      font-size: 15px;
+      background: #ffffff;
+      outline: none;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 12px;
+      height: 42px;
+      padding: 0 16px;
+      cursor: pointer;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .btn-success {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .btn-warning {
+      background: #fef3c7;
+      color: #b45309;
+    }
+
+    .btn-full {
+      width: 100%;
+      height: 48px;
+      font-size: 16px;
+    }
+
+    .app {
+      display: none;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 282px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 8px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 16px;
+      background: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    .brand-small {
+      color: #94a3b8;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .menu {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .menu-btn {
+      width: 100%;
+      min-height: 56px;
+      border: 0;
+      border-radius: 16px;
+      background: transparent;
+      color: #cbd5e1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      text-align: left;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .menu-btn:hover,
+    .menu-btn.active {
+      background: rgba(20, 184, 166, 0.18);
+      color: #ffffff;
+    }
+
+    .menu-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex: 0 0 34px;
+    }
+
+    .user-box {
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 14px 8px 0;
+      color: #cbd5e1;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .main {
+      margin-left: 282px;
+      padding: 24px;
+    }
+
+    .topbar {
+      background: #ffffff;
+      border-radius: 22px;
+      padding: 20px 22px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .topbar h2 {
+      font-size: 26px;
+      line-height: 1.2;
+    }
+
+    .topbar p {
+      color: var(--muted);
+      margin: 5px 0 0;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+      margin-bottom: 18px;
+    }
+
+    .filter-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr 1fr auto auto;
+      gap: 14px;
+      align-items: end;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(160px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi {
+      background: linear-gradient(135deg, #ffffff, #f8fafc);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .kpi-value {
+      font-size: 25px;
+      font-weight: 900;
+      margin-top: 8px;
+      color: var(--primary-dark);
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #ffffff;
+      max-height: calc(100vh - 320px);
+    }
+
+    table {
+      border-collapse: separate;
+      border-spacing: 0;
+      min-width: 1500px;
+      width: 100%;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #0f766e;
+      color: #ffffff;
+      font-size: 13px;
+      text-align: center;
+      padding: 12px 10px;
+      white-space: nowrap;
+      border-bottom: 1px solid #0f766e;
+    }
+
+    td {
+      padding: 10px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 13px;
+      vertical-align: middle;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    tr:hover td {
+      background: #f8fafc;
+    }
+
+    .money-table td,
+    .money-table th {
+      font-size: 14px;
+    }
+
+    .num {
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dash-cell {
+      color: #94a3b8;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .center {
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 12px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .badge.approved {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .badge.created {
+      background: #fef3c7;
+      color: #b45309;
+    }
+
+    .badge.cancelled {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .action-cell {
+      display: flex;
+      gap: 8px;
+    }
+
+    .small-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+
+    .empty {
+      padding: 36px;
+      text-align: center;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      top: 24px;
+      z-index: 9999;
+      max-width: 430px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      color: #ffffff;
+      font-weight: 800;
+      display: none;
+    }
+
+    .toast.info {
+      background: #2563eb;
+    }
+
+    .toast.success {
+      background: #16a34a;
+    }
+
+    .toast.error {
+      background: #dc2626;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .modal {
+      width: 980px;
+      max-width: 100%;
+      max-height: 92vh;
+      overflow: auto;
+      background: #ffffff;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .edit-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 1180px) {
+      .filter-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <section id="loginPage" class="login-page">
+    <div class="login-card">
+      <div class="login-logo">📊</div>
+      <h1>Report sản lượng DMG</h1>
+      <p class="subtext">Đăng nhập bằng tài khoản trong sheet <b>Accounts</b>. Role <b>Admin</b> và <b>Report</b> được phép truy cập.</p>
+
+      <div class="form-group">
+        <label>Tên đăng nhập</label>
+        <input id="loginUsername" type="text" placeholder="Ví dụ: ad.Manh">
+      </div>
+
+      <div class="form-group">
+        <label>Mật khẩu</label>
+        <input id="loginPassword" type="password" placeholder="Nhập mật khẩu">
+      </div>
+
+      <button id="btnLogin" class="btn btn-primary btn-full" onclick="login()">Đăng nhập</button>
+    </div>
+  </section>
+
+  <section id="app" class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">🏭</div>
+        <div>
+          <div class="brand-title">DMG Report</div>
+          <div class="brand-small">Quản lý sản lượng</div>
+        </div>
+      </div>
+
+      <nav class="menu">
+        <button id="menuProduction" class="menu-btn active" onclick="switchPage('production')">
+          <span class="menu-icon">📋</span>
+          <span>Phiếu sản lượng công nhân</span>
+        </button>
+        <button id="menuKhoan" class="menu-btn" onclick="switchPage('khoan')">
+          <span class="menu-icon">💰</span>
+          <span>Bảng tính tiền khoán CN</span>
+        </button>
+        <button id="menuBGD" class="menu-btn" onclick="switchPage('bgd')">
+          <span class="menu-icon">👔</span>
+          <span>Bảng tính tiền khoán BGD</span>
+        </button>
+        <button id="menuNhienLieu" class="menu-btn" onclick="switchPage('nhienLieu')">
+          <span class="menu-icon">⛽</span>
+          <span>Vượt khoán nhiên liệu CN</span>
+        </button>
+        <button id="menuNhienLieuBGD" class="menu-btn" onclick="switchPage('nhienLieuBGD')">
+          <span class="menu-icon">🛢️</span>
+          <span>Vượt khoán nhiên liệu BGD</span>
+        </button>
+
+        <button id="menuSupport" class="menu-btn" onclick="switchPage('support')">
+          <span class="menu-icon">🤝</span>
+          <span>Bảng tính tiền hỗ trợ</span>
+        </button>
+        <button id="menuTotal" class="menu-btn" onclick="switchPage('total')">
+          <span class="menu-icon">🧾</span>
+          <span>Tiền công nhân</span>
+        </button>
+        <button id="menuTotalBGD" class="menu-btn" onclick="switchPage('totalBGD')">
+          <span class="menu-icon">💼</span>
+          <span>Tiền Ban Giám Đốc</span>
+        </button>
+      </nav>
+
+      <div class="user-box">
+        <div><b id="userNameDisplay"></b></div>
+        <div>Quyền: <span id="userRoleDisplay"></span></div>
+        <button class="btn btn-secondary" style="margin-top: 12px; width: 100%;" onclick="logout()">Đăng xuất</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div>
+          <h2 id="pageTitle">Phiếu sản lượng công nhân</h2>
+          <p id="pageDesc">Lọc, xem, sửa, xóa phiếu sản lượng và tải Excel.</p>
+        </div>
+      </div>
+
+      <section id="pageProduction">
+        <div class="card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label>Ca sản xuất</label>
+              <select id="prodCaSanXuat" onchange="renderProductionTable()"></select>
+            </div>
+            <div class="form-group">
+              <label>Trạng thái phiếu</label>
+              <select id="prodStatus" onchange="renderProductionTable()"></select>
+            </div>
+            <div class="form-group">
+              <label>Từ ngày</label>
+              <input id="prodFromDate" type="date" onchange="loadProductionRows()">
+            </div>
+            <div class="form-group">
+              <label>Đến ngày</label>
+              <input id="prodToDate" type="date" onchange="loadProductionRows()">
+            </div>
+            <button id="btnLoadProduction" class="btn btn-primary" onclick="loadProductionRows()">🔄 Tải lại</button>
+            <button class="btn btn-success" onclick="exportTableToExcel('productionTable', 'PhieuSanLuongCongNhan')">⬇️ Tải Excel</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Số dòng</div>
+            <div id="prodKpiRows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng sản lượng</div>
+            <div id="prodKpiSL" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng giờ</div>
+            <div id="prodKpiHours" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Bộ lọc</div>
+            <div id="prodKpiFilter" class="kpi-value">Tất cả</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="productionTable">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pageKhoan" class="hidden">
+        <div class="card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label>Ca sản xuất</label>
+              <select id="khoanCaSanXuat" onchange="onKhoanCaChange()"></select>
+            </div>
+
+            <div class="form-group" id="khoanPhuongPhapGroup">
+              <label>Phương pháp tính % vượt khoán</label>
+              <select id="khoanPhuongPhap" onchange="loadKhoanRows()">
+                <option value="1">Tính bình thường</option>
+                <option value="2">Tính trung bình 3 vị trí VIM</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Từ ngày</label>
+              <input id="khoanFromDate" type="date" onchange="loadKhoanRows()">
+            </div>
+            <div class="form-group">
+              <label>Đến ngày</label>
+              <input id="khoanToDate" type="date" onchange="loadKhoanRows()">
+            </div>
+            <button id="btnLoadKhoan" class="btn btn-primary" onclick="loadKhoanRows()">🔄 Tải lại</button>
+            <button class="btn btn-success" onclick="exportTableToExcel('khoanTable', 'BangTinhTienKhoanCN')">⬇️ Tải Excel</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Số dòng</div>
+            <div id="khoanKpiRows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng sản lượng</div>
+            <div id="khoanKpiSL" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng giờ</div>
+            <div id="khoanKpiHours" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng tiền vượt khoán</div>
+            <div id="khoanKpiMoney" class="kpi-value">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="khoanTable" class="money-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pageBGD" class="hidden">
+        <div class="card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label>Ca sản xuất</label>
+              <select id="bgdCaSanXuat" onchange="renderBGDTable()"></select>
+            </div>
+            <div class="form-group">
+              <label>Từ ngày</label>
+              <input id="bgdFromDate" type="date" onchange="loadBGDRows()">
+            </div>
+            <div class="form-group">
+              <label>Đến ngày</label>
+              <input id="bgdToDate" type="date" onchange="loadBGDRows()">
+            </div>
+            <button id="btnLoadBGD" class="btn btn-primary" onclick="loadBGDRows()">🔄 Tải lại</button>
+            <button class="btn btn-success" onclick="exportTableToExcel('bgdTable', 'BangTinhTienKhoanBGD')">⬇️ Tải Excel</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Số dòng</div>
+            <div id="bgdKpiRows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng giờ tính</div>
+            <div id="bgdKpiHours" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng tiền vượt khoán</div>
+            <div id="bgdKpiMoney" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Bộ lọc</div>
+            <div id="bgdKpiFilter" class="kpi-value">Tất cả</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="bgdTable" class="money-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pageNhienLieu" class="hidden">
+        <div class="card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label>Ca sản xuất</label>
+              <select id="nlCaSanXuat" onchange="renderNhienLieuTable()"></select>
+            </div>
+            <div class="form-group">
+              <label>Tháng</label>
+              <select id="nlThang" onchange="loadNhienLieuRows()">
+                <option value="1">Tháng 1</option>
+                <option value="2">Tháng 2</option>
+                <option value="3">Tháng 3</option>
+                <option value="4">Tháng 4</option>
+                <option value="5">Tháng 5</option>
+                <option value="6">Tháng 6</option>
+                <option value="7">Tháng 7</option>
+                <option value="8">Tháng 8</option>
+                <option value="9">Tháng 9</option>
+                <option value="10">Tháng 10</option>
+                <option value="11">Tháng 11</option>
+                <option value="12">Tháng 12</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Năm</label>
+              <input id="nlNam" type="number" min="2020" max="2100" onchange="loadNhienLieuRows()">
+            </div>
+            <button id="btnLoadNhienLieu" class="btn btn-primary" onclick="loadNhienLieuRows()">🔄 Tải lại</button>
+            <button class="btn btn-success" onclick="exportTableToExcel('nhienLieuTable', 'BangTienVuotKhoanNhienLieuCN')">⬇️ Tải Excel</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Số dòng</div>
+            <div id="nlKpiRows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng số công</div>
+            <div id="nlKpiCong" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng tiền NL</div>
+            <div id="nlKpiMoney" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Bộ lọc</div>
+            <div id="nlKpiFilter" class="kpi-value">Tất cả</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="nhienLieuTable" class="money-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pageNhienLieuBGD" class="hidden">
+        <div class="card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label>Ca sản xuất</label>
+              <select id="nlBGDCaSanXuat" onchange="renderNhienLieuBGDTable()"></select>
+            </div>
+            <div class="form-group">
+              <label>Tháng</label>
+              <select id="nlBGDThang" onchange="loadNhienLieuBGDRows()">
+                <option value="1">Tháng 1</option>
+                <option value="2">Tháng 2</option>
+                <option value="3">Tháng 3</option>
+                <option value="4">Tháng 4</option>
+                <option value="5">Tháng 5</option>
+                <option value="6">Tháng 6</option>
+                <option value="7">Tháng 7</option>
+                <option value="8">Tháng 8</option>
+                <option value="9">Tháng 9</option>
+                <option value="10">Tháng 10</option>
+                <option value="11">Tháng 11</option>
+                <option value="12">Tháng 12</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Năm</label>
+              <input id="nlBGDNam" type="number" min="2020" max="2100" onchange="loadNhienLieuBGDRows()">
+            </div>
+            <button id="btnLoadNhienLieuBGD" class="btn btn-primary" onclick="loadNhienLieuBGDRows()">🔄 Tải lại</button>
+            <button class="btn btn-success" onclick="exportTableToExcel('nhienLieuBGDTable', 'BangTienVuotKhoanNhienLieuBGD')">⬇️ Tải Excel</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Số dòng</div>
+            <div id="nlBGDKpiRows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng số công BGD</div>
+            <div id="nlBGDKpiCong" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng tiền NL BGD</div>
+            <div id="nlBGDKpiMoney" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Bộ lọc</div>
+            <div id="nlBGDKpiFilter" class="kpi-value">Tất cả</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="nhienLieuBGDTable" class="money-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <section id="pageTotalBGD" class="hidden">
+        <div class="card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label>Ca sản xuất</label>
+              <select id="totalBGDCaSanXuat" onchange="loadTotalBGDRows()"></select>
+            </div>
+            <div class="form-group">
+              <label>Từ ngày</label>
+              <input id="totalBGDFromDate" type="date" onchange="loadTotalBGDRows()">
+            </div>
+            <div class="form-group">
+              <label>Đến ngày</label>
+              <input id="totalBGDToDate" type="date" onchange="loadTotalBGDRows()">
+            </div>
+            <button id="btnLoadTotalBGD" class="btn btn-primary" onclick="loadTotalBGDRows()">🔄 Tải lại</button>
+            <button class="btn btn-success" onclick="exportTableToExcel('totalBGDTable', 'TongTienBanGiamDoc')">⬇️ Tải Excel</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Số người</div>
+            <div id="totalBGDKpiRows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng khoán SL BGD</div>
+            <div id="totalBGDKpiKhoan" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng khoán NL BGD</div>
+            <div id="totalBGDKpiNL" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng tiền BGD</div>
+            <div id="totalBGDKpiMoney" class="kpi-value">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="totalBGDTable" class="money-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pageSupport" class="hidden">
+        <div class="card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label>Ca sản xuất</label>
+              <select id="supportCaSanXuat" onchange="renderSupportTable()"></select>
+            </div>
+            <div class="form-group">
+              <label>Từ ngày</label>
+              <input id="supportFromDate" type="date" onchange="loadSupportRows()">
+            </div>
+            <div class="form-group">
+              <label>Đến ngày</label>
+              <input id="supportToDate" type="date" onchange="loadSupportRows()">
+            </div>
+            <button id="btnLoadSupport" class="btn btn-primary" onclick="loadSupportRows()">🔄 Tải lại</button>
+            <button class="btn btn-success" onclick="exportTableToExcel('supportTable', 'BangTinhTienHoTroCN')">⬇️ Tải Excel</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Số dòng</div>
+            <div id="supportKpiRows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng sản lượng</div>
+            <div id="supportKpiSL" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng giờ</div>
+            <div id="supportKpiHours" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng tiền hỗ trợ</div>
+            <div id="supportKpiMoney" class="kpi-value">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="supportTable" class="money-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pageTotal" class="hidden">
+        <div class="card">
+          <div class="filter-grid">
+            <div class="form-group">
+              <label>Ca sản xuất</label>
+              <select id="totalCaSanXuat" onchange="onTotalCaChange()"></select>
+            </div>
+
+            <div class="form-group" id="totalPhuongPhapGroup">
+              <label>Phương pháp tính % vượt khoán</label>
+              <select id="totalPhuongPhap" onchange="loadTotalMoneyRows()">
+                <option value="1">Tính bình thường</option>
+                <option value="2">Tính trung bình 3 vị trí VIM</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Từ ngày</label>
+              <input id="totalFromDate" type="date" onchange="loadTotalMoneyRows()">
+            </div>
+            <div class="form-group">
+              <label>Đến ngày</label>
+              <input id="totalToDate" type="date" onchange="loadTotalMoneyRows()">
+            </div>
+            <button id="btnLoadTotal" class="btn btn-primary" onclick="loadTotalMoneyRows()">🔄 Tải lại</button>
+            <button class="btn btn-success" onclick="exportTableToExcel('totalTable', 'TongTienCongNhan')">⬇️ Tải Excel</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Số công nhân</div>
+            <div id="totalKpiRows" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng vượt khoán</div>
+            <div id="totalKpiVuotKhoan" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng hỗ trợ</div>
+            <div id="totalKpiHoTro" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng khoán NL</div>
+            <div id="totalKpiVuotKhoanNL" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Tổng tiền</div>
+            <div id="totalKpiMoney" class="kpi-value">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table id="totalTable" class="money-table">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>✏️ Sửa phiếu sản lượng</h2>
+        <button class="btn btn-secondary" onclick="closeEditModal()">Đóng</button>
+      </div>
+
+      <input id="editRowNumber" type="hidden">
+
+      <div class="edit-grid">
+        <div class="form-group">
+          <label>Ngày làm việc</label>
+          <input id="editNgayLamViec" type="date">
+        </div>
+        <div class="form-group">
+          <label>Ca sản xuất</label>
+          <input id="editCaSanXuat" type="text">
+        </div>
+        <div class="form-group">
+          <label>Loại sản phẩm</label>
+          <input id="editLoaiSanPham" type="text">
+        </div>
+        <div class="form-group">
+          <label>Nhóm vị trí</label>
+          <input id="editNhomViTri" type="text">
+        </div>
+        <div class="form-group">
+          <label>Tên vị trí</label>
+          <input id="editTenViTri" type="text">
+        </div>
+        <div class="form-group">
+          <label>Tên nguyên liệu</label>
+          <input id="editTenNguyenLieu" type="text">
+        </div>
+        <div class="form-group">
+          <label>Ca làm việc</label>
+          <input id="editCaLamViec" type="text">
+        </div>
+        <div class="form-group">
+          <label>Giờ làm việc</label>
+          <input id="editGioLamViec" type="number" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Tổng sản lượng</label>
+          <input id="editTongSanLuong" type="number" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Hạt đạt</label>
+          <input id="editSanLuongHatDat" type="number" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Hạt thô</label>
+          <input id="editSanLuongHatTho" type="number" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Hạt mịn</label>
+          <input id="editSanLuongHatMin" type="number" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Số điện</label>
+          <input id="editSoDien" type="number" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Trạng thái hoạt động</label>
+          <input id="editTrangThaiHoatDong" type="text">
+        </div>
+        <div class="form-group">
+          <label>Trạng thái phiếu</label>
+          <select id="editTrangThai">
+            <option value="Đã tạo">Đã tạo</option>
+            <option value="Đã phê duyệt">Đã phê duyệt</option>
+            <option value="Đã hủy">Đã hủy</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeEditModal()">Hủy</button>
+        <button id="btnSaveEdit" class="btn btn-primary" onclick="saveEditProduction()">💾 Lưu sửa</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let options = null;
+    let currentPage = 'production';
+    const reportRequestIds = Object.create(null);
+
+    // Each report accepts only its latest response from the current login.
+    function beginReportRequest(key) {
+      const requestId = (reportRequestIds[key] || 0) + 1;
+      reportRequestIds[key] = requestId;
+      const user = currentUser;
+      return () => reportRequestIds[key] === requestId && currentUser === user;
+    }
+    let productionAllRows = [];
+    let productionRows = [];
+    let khoanAllRows = [];
+    let khoanRows = [];
+    let supportAllRows = [];
+    let supportRows = [];
+    let bgdAllRows = [];
+    let bgdRows = [];
+    let nhienLieuAllRows = [];
+    let nhienLieuRows = [];
+    let nhienLieuBGDAllRows = [];
+    let nhienLieuBGDRows = [];
+    let totalBGDAllRows = [];
+    let totalBGDRows = [];
+    let totalAllRows = [];
+    let totalRows = [];
+
+    const productionHeaders = [
+      ['Thao tác', 'actions'],
+      ['STT', 'stt'],
+      ['ID phiếu', 'IDPhieuSanLuong'],
+      ['Mã NV', 'maNhanVien'],
+      ['Tên nhân viên', 'tenNhanVien'],
+      ['Trưởng ca', 'truongCaPhuTrach'],
+      ['Ca SX', 'caSanXuat'],
+      ['Loại SP', 'loaiSanPham'],
+      ['Nhóm vị trí', 'nhomViTri'],
+      ['Tên vị trí', 'tenViTri'],
+      ['Nguyên liệu', 'tenNguyenLieu'],
+      ['Ngày làm việc', 'ngayLamViec'],
+      ['Ca làm việc', 'caLamViec'],
+      ['Giờ', 'gioLamViec'],
+      ['Tổng SL', 'tongSanLuong'],
+      ['Hạt đạt', 'sanLuongHatDat'],
+      ['Hạt thô', 'sanLuongHatTho'],
+      ['Hạt mịn', 'sanLuongHatMin'],
+      ['Số điện', 'soDien'],
+      ['Hoạt động', 'trangThaiHoatDong'],
+      ['Thời gian tạo', 'thoiGianTao'],
+      ['Trạng thái', 'TrangThai'],
+      ['Người duyệt', 'nguoiPheDuyet'],
+      ['Thời gian duyệt', 'thoiGianDuyet']
+    ];
+
+    const khoanHeaders = [
+      ['Mã NV', 'maNhanVien'],
+      ['Tên nhân viên', 'tenNhanVien'],
+      ['Nhóm vị trí', 'nhomViTri'],
+      ['Tên vị trí', 'tenViTri'],
+      ['Tên nguyên liệu', 'tenNguyenLieu'],
+      ['SL khoán', 'sanLuongKhoan'],
+      ['SL thực tế/giờ', 'sanKhoanLuongThucTe'],
+      ['HSL tối thiểu vùng', 'heSoLuongToiThieuVung'],
+      ['HSL cơ bản', 'heSoLuongCoBan'],
+      ['HSL khoán', 'heSoLuongKhoan'],
+      ['Tỷ lệ hưởng', 'tyLeHuong'],
+      ['% vượt khoán', 'phanTramVuotKhoan'],
+      ['Tổng sản lượng', 'tongSanLuong'],
+      ['Tổng giờ', 'soGio'],
+      ['Giờ / công', 'soGioMotCong'],
+      ['Số công tính', 'soCongTinhTien'],
+      ['Tiền vượt khoán', 'tienVuotKhoan']
+    ];
+
+    const bgdHeaders = [
+      ['Mã NV', 'maNhanVien'],
+      ['Tên nhân viên', 'tenNhanVien'],
+      ['Role BGD', 'roleBGD'],
+      ['Nhóm vị trí', 'nhomViTri'],
+      ['Tên nguyên liệu', 'tenNguyenLieu'],
+      ['SL khoán', 'sanLuongKhoan'],
+      ['SL thực tế', 'sanLuongThucTe'],
+      ['% vượt khoán', 'phanTramVuotKhoan'],
+      ['Tỷ lệ hưởng SL', 'tyLeHuongSanLuong'],
+      ['Tỷ lệ chia', 'tyLeChia'],
+      ['HSL tối thiểu vùng', 'heSoLuongToiThieuVung'],
+      ['HSL cơ bản', 'heSoLuongCoBan'],
+      ['HSL khoán', 'heSoLuongKhoan'],
+      ['Khoán sản lượng', 'khoanSanLuong'],
+      ['Giờ / công', 'soGioMotCong'],
+      ['Số công tính', 'soCongTinhTien'],
+      ['Số người trong nhóm', 'soNguoiTrongNhom'],
+      ['Tiền vượt khoán', 'tienVuotKhoan']
+    ];
+
+    const supportHeaders = [
+      ['Mã NV', 'maNhanVien'],
+      ['Tên nhân viên', 'tenNhanVien'],
+      ['Nhóm vị trí', 'nhomViTri'],
+      ['Tên vị trí', 'tenViTri'],
+      ['Loại tính', 'loaiTinh'],
+      ['Đơn giá hỗ trợ', 'donGiaHoTro'],
+      ['Số giờ', 'soGio'],
+      ['Số ngày', 'soNgay'],
+      ['Sản lượng', 'sanLuong'],
+      ['Tiền hỗ trợ', 'tienHoTro']
+    ];
+
+    const nhienLieuHeaders = [
+      ['Mã NV', 'maNhanVien'],
+      ['Tên nhân viên', 'tenNhanVien'],
+      ['Nhóm vị trí khoán NL', 'nhomViTriKhoanNguyenLieu'],
+      ['Phần trăm hưởng', 'phanTramHuong'],
+      ['NV nhận', 'nhanVienNhan'],
+      ['Số công nhóm NL', 'soCongNhomNhienLieu'],
+      ['Tiền vượt khoán NL/công CN', 'tienVuotKhoanNLTrenCongCongNhan'],
+      ['Số công làm', 'soCongLam'],
+      ['Tiền khoán NL', 'tienKhoanNL']
+    ];
+
+    const nhienLieuBGDHeaders = [
+      ['Mã NV', 'maNhanVien'],
+      ['Tên nhân viên', 'tenNhanVien'],
+      ['Role BGD', 'roleBGD'],
+      ['Nhóm vị trí khoán NL', 'nhomViTriKhoanNguyenLieu'],
+      ['Phần trăm hưởng', 'phanTramHuong'],
+      ['Hệ số công', 'heSoCong'],
+      ['NV nhận', 'nhanVienNhan'],
+      ['Số công nhóm NL BGD', 'soCongNhomNhienLieuBGD'],
+      ['Tiền vượt khoán NL/công BGD', 'tienVuotKhoanNLTrenCongBGD'],
+      ['Khoán NL', 'khoanNguyenLieu'],
+      ['Tiền khoán NL', 'tienKhoanNL']
+    ];
+
+
+    const totalBGDHeaders = [
+      ['Mã NV', 'maNhanVien'],
+      ['Tên nhân viên', 'tenNhanVien'],
+      ['Role BGD', 'roleBGD'],
+      ['Tiền khoán SL BGD', 'tienVuotKhoanBGD'],
+      ['Tiền khoán NL BGD', 'tienVuotKhoanNLBGD'],
+      ['Tổng tiền BGD', 'tongTienBGD']
+    ];
+
+    const totalHeaders = [
+      ['Mã NV', 'maNhanVien'],
+      ['Tên nhân viên', 'tenNhanVien'],
+      ['Tiền vượt khoán', 'tienVuotKhoan'],
+      ['Tiền hỗ trợ', 'tienHoTro'],
+      ['Tiền vượt khoán NL', 'tienVuotKhoanNL'],
+      ['Tổng tiền', 'tongTien']
+    ];
+
+    function login() {
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value.trim();
+
+      setBtnLoading('btnLogin', true, 'Đang đăng nhập...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          setBtnLoading('btnLogin', false, 'Đăng nhập');
+          if (!res || !res.ok) {
+            showToast(res && res.message ? res.message : 'Đăng nhập thất bại.', 'error');
+            return;
+          }
+
+          currentUser = res.user;
+          options = null;
+          currentPage = 'production';
+          document.getElementById('loginPage').style.display = 'none';
+          document.getElementById('app').style.display = 'block';
+          document.getElementById('userNameDisplay').textContent = currentUser.username;
+          document.getElementById('userRoleDisplay').textContent = currentUser.role;
+
+          loadOptions();
+        })
+        .withFailureHandler(err => {
+          setBtnLoading('btnLogin', false, 'Đăng nhập');
+          showToast(getErrorMessage(err), 'error');
+        })
+        .loginReport(username, password);
+    }
+
+    function logout() {
+      currentUser = null;
+      location.reload();
+    }
+
+    function loadOptions() {
+      const isCurrentRequest = beginReportRequest('loadOptions');
+      showToast('Đang tải dữ liệu cấu hình...', 'info');
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          options = res;
+          fillSelect('prodCaSanXuat', res.caSanXuatList, 'Tất cả ca');
+          fillSelect('prodStatus', res.statusList || [], 'Tất cả trạng thái');
+          fillSelect('khoanCaSanXuat', res.caSanXuatList, 'Tất cả ca');
+          fillSelect('bgdCaSanXuat', res.caSanXuatList, 'Tất cả ca');
+          fillSelect('nlCaSanXuat', res.caSanXuatList, 'Tất cả ca');
+          fillSelect('nlBGDCaSanXuat', res.caSanXuatList, 'Tất cả ca');
+          fillSelect('totalBGDCaSanXuat', res.caSanXuatList, 'Tất cả ca');
+          fillSelect('supportCaSanXuat', res.caSanXuatList, 'Tất cả ca');
+          fillSelect('totalCaSanXuat', res.caSanXuatList, 'Tất cả ca');
+          document.getElementById('prodFromDate').value = res.defaultFromDate;
+          document.getElementById('prodToDate').value = res.defaultToDate;
+          document.getElementById('khoanFromDate').value = res.defaultFromDate;
+          document.getElementById('khoanToDate').value = res.defaultToDate;
+          document.getElementById('bgdFromDate').value = res.defaultFromDate;
+          document.getElementById('totalBGDFromDate').value = res.defaultFromDate;
+          document.getElementById('supportFromDate').value = res.defaultFromDate;
+          document.getElementById('bgdToDate').value = res.defaultToDate;
+          document.getElementById('totalBGDToDate').value = res.defaultToDate;
+          document.getElementById('supportToDate').value = res.defaultToDate;
+          document.getElementById('totalFromDate').value = res.defaultFromDate;
+          document.getElementById('totalToDate').value = res.defaultToDate;
+          const now = new Date();
+          document.getElementById('nlThang').value = String(now.getMonth() + 1);
+          document.getElementById('nlNam').value = String(now.getFullYear());
+          document.getElementById('nlBGDThang').value = String(now.getMonth() + 1);
+          document.getElementById('nlBGDNam').value = String(now.getFullYear());
+          switchPage(currentPage);
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getReportOptions(currentUser);
+    }
+
+    function fillSelect(id, items, firstText) {
+      const el = document.getElementById(id);
+      el.innerHTML = `<option value="">${escapeHtml(firstText)}</option>`;
+      (items || []).forEach(item => {
+        el.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`);
+      });
+    }
+
+    function switchPage(page) {
+      currentPage = page;
+      if (!options || !currentUser) return;
+      document.getElementById('pageProduction').classList.toggle('hidden', page !== 'production');
+      document.getElementById('pageKhoan').classList.toggle('hidden', page !== 'khoan');
+      document.getElementById('pageBGD').classList.toggle('hidden', page !== 'bgd');
+      document.getElementById('pageNhienLieu').classList.toggle('hidden', page !== 'nhienLieu');
+      document.getElementById('pageNhienLieuBGD').classList.toggle('hidden', page !== 'nhienLieuBGD');
+      document.getElementById('pageTotalBGD').classList.toggle('hidden', page !== 'totalBGD');
+      document.getElementById('pageSupport').classList.toggle('hidden', page !== 'support');
+      document.getElementById('pageTotal').classList.toggle('hidden', page !== 'total');
+
+      document.getElementById('menuProduction').classList.toggle('active', page === 'production');
+      document.getElementById('menuKhoan').classList.toggle('active', page === 'khoan');
+      document.getElementById('menuBGD').classList.toggle('active', page === 'bgd');
+      document.getElementById('menuNhienLieu').classList.toggle('active', page === 'nhienLieu');
+      document.getElementById('menuNhienLieuBGD').classList.toggle('active', page === 'nhienLieuBGD');
+      document.getElementById('menuTotalBGD').classList.toggle('active', page === 'totalBGD');
+      document.getElementById('menuSupport').classList.toggle('active', page === 'support');
+      document.getElementById('menuTotal').classList.toggle('active', page === 'total');
+
+      if (page === 'production') {
+        document.getElementById('pageTitle').textContent = 'Phiếu sản lượng công nhân';
+        document.getElementById('pageDesc').textContent = 'Lọc, xem, sửa, xóa phiếu sản lượng và tải Excel.';
+        loadProductionRows();
+        return;
+      }
+
+      if (page === 'khoan') {
+        document.getElementById('pageTitle').textContent = 'Bảng tính tiền khoán công nhân';
+        document.getElementById('pageDesc').textContent = 'Tính vượt khoán theo dữ liệu sản lượng, khoán, hệ số và tỷ lệ hưởng.';
+        loadKhoanRows();
+        return;
+      }
+
+
+      if (page === 'bgd') {
+        document.getElementById('pageTitle').textContent = 'Bảng tính tiền khoán ban giám đốc';
+        document.getElementById('pageDesc').textContent = 'Tính tiền vượt khoán BGD theo role, tỷ lệ hưởng sản lượng, tỷ lệ chia và sản lượng thực tế.';
+        loadBGDRows();
+        return;
+      }
+
+
+      if (page === 'nhienLieu') {
+        document.getElementById('pageTitle').textContent = 'Bảng tiền vượt khoán nhiên liệu công nhân';
+        document.getElementById('pageDesc').textContent = 'Tính tiền khoán nguyên liệu/nhiên liệu theo nhóm vị trí khoán, số công và phần trăm hưởng công nhân.';
+        loadNhienLieuRows();
+        return;
+      }
+
+      if (page === 'nhienLieuBGD') {
+        document.getElementById('pageTitle').textContent = 'Bảng tiền vượt khoán nhiên liệu Ban Giám Đốc';
+        document.getElementById('pageDesc').textContent = 'Tính tiền khoán nhiên liệu BGD theo nhóm vị trí khoán, hệ số công và phần trăm hưởng từng role.';
+        loadNhienLieuBGDRows();
+        return;
+      }
+
+      if (page === 'totalBGD') {
+        document.getElementById('pageTitle').textContent = 'Tiền Ban Giám Đốc';
+        document.getElementById('pageDesc').textContent = 'Tổng hợp tiền khoán sản lượng và nhiên liệu Ban Giám Đốc.';
+        loadTotalBGDRows();
+        return;
+      }
+
+      if (page === 'support') {
+        document.getElementById('pageTitle').textContent = 'Bảng tính tiền hỗ trợ công nhân';
+        document.getElementById('pageDesc').textContent = 'Tính tiền hỗ trợ theo vị trí, loại tính số giờ hoặc sản lượng.';
+        loadSupportRows();
+        return;
+      }
+
+      if (page === 'total') {
+        document.getElementById('pageTitle').textContent = 'Tiền công nhân';
+        document.getElementById('pageDesc').textContent = 'Tổng hợp tiền vượt khoán và tiền hỗ trợ theo từng công nhân.';
+        loadTotalMoneyRows();
+      }
+    }
+
+    function loadProductionRows() {
+      if (!options || !currentUser) return;
+      const isCurrentRequest = beginReportRequest('loadProductionRows');
+      const filters = {
+        caSanXuat: '',
+        status: '',
+        fromDate: document.getElementById('prodFromDate').value,
+        toDate: document.getElementById('prodToDate').value
+      };
+
+      setBtnLoading('btnLoadProduction', true, 'Đang tải...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadProduction', false, '🔄 Tải lại');
+          productionAllRows = res.rows || [];
+          renderProductionTable();
+          showToast('Đã tải dữ liệu phiếu. Chọn ca/trạng thái sẽ lọc ngay trên bảng.', 'success');
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadProduction', false, '🔄 Tải lại');
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getProductionRows(currentUser, filters);
+    }
+
+    function renderProductionTable() {
+      const table = document.getElementById('productionTable');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+
+      thead.innerHTML = '<tr>' + productionHeaders.map(h => `<th>${escapeHtml(h[0])}</th>`).join('') + '</tr>';
+
+      const ca = document.getElementById('prodCaSanXuat').value;
+      const status = document.getElementById('prodStatus').value;
+      productionRows = (productionAllRows || []).filter(row => {
+        if (ca && String(row.caSanXuat || '').trim() !== ca) return false;
+        if (status && String(row.TrangThai || '').trim() !== status) return false;
+        return true;
+      });
+
+      document.getElementById('prodKpiRows').textContent = formatNumber(productionRows.length);
+      document.getElementById('prodKpiSL').textContent = formatNumber(sumRows(productionRows, 'tongSanLuong'));
+      document.getElementById('prodKpiHours').textContent = formatNumber(sumRows(productionRows, 'gioLamViec'));
+      document.getElementById('prodKpiFilter').textContent = [ca || 'Tất cả ca', status || 'Tất cả trạng thái'].join(' / ');
+
+      if (!productionRows.length) {
+        tbody.innerHTML = `<tr><td colspan="${productionHeaders.length}" class="empty">Không có dữ liệu phiếu sản lượng.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = productionRows.map((row, index) => {
+        return '<tr>' + productionHeaders.map(([title, key]) => {
+          if (key === 'actions') {
+            return `
+              <td>
+                <div class="action-cell">
+                  <button class="btn btn-warning small-btn" onclick="openEditProduction(${index})">Sửa</button>
+                  <button class="btn btn-danger small-btn" onclick="deleteProduction(${index})">Xóa</button>
+                </div>
+              </td>
+            `;
+          }
+
+          if (key === 'stt') return `<td class="center">${index + 1}</td>`;
+          if (key === 'TrangThai') return `<td>${renderStatus(row[key])}</td>`;
+          if (isNumericKey(key)) return `<td class="num">${formatNumber(row[key])}</td>`;
+          return `<td>${escapeHtml(row[key])}</td>`;
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+    function onKhoanCaChange() {
+      loadKhoanRows();
+    }
+
+    function loadKhoanRows() {
+      if (!options || !currentUser) return;
+      const isCurrentRequest = beginReportRequest('loadKhoanRows');
+      const ca = document.getElementById('khoanCaSanXuat').value;
+
+      const phuongPhapTinh =
+        document.getElementById('khoanPhuongPhap').value;
+
+      const filters = {
+        caSanXuat: ca,
+        fromDate: document.getElementById('khoanFromDate').value,
+        toDate: document.getElementById('khoanToDate').value,
+        phuongPhapTinh: phuongPhapTinh
+      };
+
+      setBtnLoading('btnLoadKhoan', true, 'Đang tính...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadKhoan', false, '🔄 Tải lại');
+
+          khoanAllRows = res.rows || [];
+
+          renderKhoanTable();
+
+          showToast(
+            phuongPhapTinh === '2'
+              ? 'Đã tính trung bình % vượt khoán của 3 vị trí VIM.'
+              : 'Đã tải dữ liệu tính tiền khoán.',
+            'success'
+          );
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadKhoan', false, '🔄 Tải lại');
+
+          // Không giữ kết quả cũ khi tính toán thất bại
+          khoanAllRows = [];
+          renderKhoanTable();
+
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getKhoanMoneyRows(currentUser, filters);
+    }
+
+    function renderKhoanTable() {
+      const table = document.getElementById('khoanTable');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+
+      thead.innerHTML = '<tr>' + khoanHeaders.map(h => `<th>${escapeHtml(h[0])}</th>`).join('') + '</tr>';
+
+      khoanRows = khoanAllRows || [];
+
+      document.getElementById('khoanKpiRows').textContent = formatNumber(khoanRows.length);
+      document.getElementById('khoanKpiSL').textContent = formatNumber(sumRows(khoanRows, 'tongSanLuong'));
+      document.getElementById('khoanKpiHours').textContent = formatNumber(sumRows(khoanRows, 'soGio'));
+      document.getElementById('khoanKpiMoney').textContent = formatMoney(sumRows(khoanRows, 'tienVuotKhoan'));
+
+      if (!khoanRows.length) {
+        tbody.innerHTML = `<tr><td colspan="${khoanHeaders.length}" class="empty">Không có dữ liệu tính tiền khoán.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = khoanRows.map(row => {
+        return '<tr>' + khoanHeaders.map(([title, key]) => {
+          if (key === 'phanTramVuotKhoan') return `<td class="num">${formatNumber(row[key])}%</td>`;
+          if (key === 'tienVuotKhoan') return `<td class="num"><b>${formatMoney(row[key])}</b></td>`;
+          if (isKhoanNumericKey(key)) return `<td class="num">${formatNumber(row[key])}</td>`;
+          return `<td>${escapeHtml(row[key])}</td>`;
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+
+
+    function loadBGDRows() {
+      if (!options || !currentUser) return;
+      const isCurrentRequest = beginReportRequest('loadBGDRows');
+      const filters = {
+        caSanXuat: '',
+        fromDate: document.getElementById('bgdFromDate').value,
+        toDate: document.getElementById('bgdToDate').value
+      };
+
+      setBtnLoading('btnLoadBGD', true, 'Đang tải...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadBGD', false, '🔄 Tải lại');
+          bgdAllRows = res.rows || [];
+          renderBGDTable();
+          showToast('Đã tải dữ liệu tiền khoán BGD. Chọn ca sẽ lọc ngay trên bảng.', 'success');
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadBGD', false, '🔄 Tải lại');
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getBGDKhoanMoneyRows(currentUser, filters);
+    }
+
+    function renderBGDTable() {
+      const table = document.getElementById('bgdTable');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+
+      thead.innerHTML = '<tr>' + bgdHeaders.map(h => `<th>${escapeHtml(h[0])}</th>`).join('') + '</tr>';
+
+      const ca = document.getElementById('bgdCaSanXuat').value;
+      bgdRows = (bgdAllRows || []).filter(row => !ca || String(row.caSanXuat || '').trim() === ca);
+
+      document.getElementById('bgdKpiRows').textContent = formatNumber(bgdRows.length);
+      document.getElementById('bgdKpiHours').textContent = formatNumber(sumRows(bgdRows, 'tongGio'));
+      document.getElementById('bgdKpiMoney').textContent = formatMoney(sumRows(bgdRows, 'tienVuotKhoan'));
+      document.getElementById('bgdKpiFilter').textContent = ca || 'Tất cả ca';
+
+      if (!bgdRows.length) {
+        tbody.innerHTML = `<tr><td colspan="${bgdHeaders.length}" class="empty">Không có dữ liệu tính tiền khoán ban giám đốc.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = bgdRows.map(row => {
+        return '<tr>' + bgdHeaders.map(([title, key]) => {
+          if (key === 'phanTramVuotKhoan' || key === 'tyLeHuongSanLuong' || key === 'tyLeChia') {
+            return `<td class="num">${formatNumber(row[key])}%</td>`;
+          }
+          if (key === 'tienVuotKhoan') {
+            return `<td class="num"><b>${formatMoney(row[key])}</b></td>`;
+          }
+          if (isBGDNumericKey(key)) {
+            return `<td class="num">${formatNumber(row[key])}</td>`;
+          }
+          return `<td>${escapeHtml(row[key])}</td>`;
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+
+    function loadNhienLieuRows() {
+      if (!options || !currentUser) return;
+      const isCurrentRequest = beginReportRequest('loadNhienLieuRows');
+      const filters = {
+        caSanXuat: '',
+        thang: document.getElementById('nlThang').value,
+        nam: document.getElementById('nlNam').value
+      };
+
+      setBtnLoading('btnLoadNhienLieu', true, 'Đang tải...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadNhienLieu', false, '🔄 Tải lại');
+          nhienLieuAllRows = res.rows || [];
+          renderNhienLieuTable();
+          showToast('Đã tải dữ liệu vượt khoán nhiên liệu. Chọn ca sẽ lọc ngay trên bảng.', 'success');
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadNhienLieu', false, '🔄 Tải lại');
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getNhienLieuCongNhanMoneyRows(currentUser, filters);
+    }
+
+    function renderNhienLieuTable() {
+      const table = document.getElementById('nhienLieuTable');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+
+      thead.innerHTML = '<tr>' + nhienLieuHeaders.map(h => `<th>${escapeHtml(h[0])}</th>`).join('') + '</tr>';
+
+      const ca = document.getElementById('nlCaSanXuat').value;
+      nhienLieuRows = (nhienLieuAllRows || []).filter(row => !ca || String(row.caSanXuat || '').trim() === ca);
+
+      document.getElementById('nlKpiRows').textContent = formatNumber(nhienLieuRows.length);
+      document.getElementById('nlKpiCong').textContent = formatNumber(sumRows(nhienLieuRows, 'soCongLam'));
+      document.getElementById('nlKpiMoney').textContent = formatMoney(sumRows(nhienLieuRows, 'tienKhoanNL'));
+      document.getElementById('nlKpiFilter').textContent = `${ca || 'Tất cả ca'} / Tháng ${document.getElementById('nlThang').value}-${document.getElementById('nlNam').value}`;
+
+      if (!nhienLieuRows.length) {
+        tbody.innerHTML = `<tr><td colspan="${nhienLieuHeaders.length}" class="empty">Không có dữ liệu vượt khoán nhiên liệu công nhân.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = nhienLieuRows.map(row => {
+        return '<tr>' + nhienLieuHeaders.map(([title, key]) => {
+          if (key === 'phanTramHuong') return `<td class="num">${formatNumber(row[key])}%</td>`;
+          if (key === 'nhanVienNhan' || key === 'tienVuotKhoanNLTrenCongCongNhan' || key === 'tienKhoanNL') {
+            return `<td class="num"><b>${formatMoney(row[key])}</b></td>`;
+          }
+          if (['soCongNhomNhienLieu', 'soCongLam'].includes(key)) {
+            return `<td class="num">${formatNumber(row[key])}</td>`;
+          }
+          return `<td>${escapeHtml(row[key])}</td>`;
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+
+    function loadNhienLieuBGDRows() {
+      if (!options || !currentUser) return;
+      const isCurrentRequest = beginReportRequest('loadNhienLieuBGDRows');
+      const filters = {
+        caSanXuat: '',
+        thang: document.getElementById('nlBGDThang').value,
+        nam: document.getElementById('nlBGDNam').value
+      };
+
+      setBtnLoading('btnLoadNhienLieuBGD', true, 'Đang tải...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadNhienLieuBGD', false, '🔄 Tải lại');
+          nhienLieuBGDAllRows = res.rows || [];
+          renderNhienLieuBGDTable();
+          showToast('Đã tải dữ liệu vượt khoán nhiên liệu BGD. Chọn ca sẽ lọc ngay trên bảng.', 'success');
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadNhienLieuBGD', false, '🔄 Tải lại');
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getNhienLieuBGDMoneyRows(currentUser, filters);
+    }
+
+    function renderNhienLieuBGDTable() {
+      const table = document.getElementById('nhienLieuBGDTable');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+
+      thead.innerHTML = '<tr>' + nhienLieuBGDHeaders.map(h => `<th>${escapeHtml(h[0])}</th>`).join('') + '</tr>';
+
+      const ca = document.getElementById('nlBGDCaSanXuat').value;
+      nhienLieuBGDRows = (nhienLieuBGDAllRows || []).filter(row => !ca || String(row.caSanXuat || '').trim() === ca);
+
+      document.getElementById('nlBGDKpiRows').textContent = formatNumber(nhienLieuBGDRows.length);
+      document.getElementById('nlBGDKpiCong').textContent = formatNumber(sumRows(nhienLieuBGDRows, 'soCongNhomNhienLieuBGD'));
+      document.getElementById('nlBGDKpiMoney').textContent = formatMoney(sumRows(nhienLieuBGDRows, 'tienKhoanNL'));
+      document.getElementById('nlBGDKpiFilter').textContent = `${ca || 'Tất cả ca'} / Tháng ${document.getElementById('nlBGDThang').value}-${document.getElementById('nlBGDNam').value}`;
+
+      if (!nhienLieuBGDRows.length) {
+        tbody.innerHTML = `<tr><td colspan="${nhienLieuBGDHeaders.length}" class="empty">Không có dữ liệu vượt khoán nhiên liệu Ban Giám Đốc.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = nhienLieuBGDRows.map(row => {
+        return '<tr>' + nhienLieuBGDHeaders.map(([title, key]) => {
+          if (key === 'phanTramHuong') return `<td class="num">${formatNumber(row[key])}%</td>`;
+          if (key === 'nhanVienNhan' || key === 'tienVuotKhoanNLTrenCongBGD' || key === 'tienKhoanNL') {
+            return `<td class="num"><b>${formatMoney(row[key])}</b></td>`;
+          }
+          if (['heSoCong', 'soCongNhomNhienLieuBGD'].includes(key)) {
+            return `<td class="num">${formatNumber(row[key])}</td>`;
+          }
+          return `<td>${escapeHtml(row[key])}</td>`;
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+
+    function loadTotalBGDRows() {
+      if (!options || !currentUser) return;
+      const isCurrentRequest = beginReportRequest('loadTotalBGDRows');
+      const filters = {
+        caSanXuat: document.getElementById('totalBGDCaSanXuat').value,
+        fromDate: document.getElementById('totalBGDFromDate').value,
+        toDate: document.getElementById('totalBGDToDate').value
+      };
+
+      setBtnLoading('btnLoadTotalBGD', true, 'Đang tải...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadTotalBGD', false, '🔄 Tải lại');
+          totalBGDAllRows = res.rows || [];
+          renderTotalBGDTable();
+          showToast('Đã tải dữ liệu tiền Ban Giám Đốc. Chọn ca sẽ lọc ngay trên bảng.', 'success');
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadTotalBGD', false, '🔄 Tải lại');
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getBGDTotalMoneyRows(currentUser, filters);
+    }
+
+    function renderTotalBGDTable() {
+      const table = document.getElementById('totalBGDTable');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+
+      thead.innerHTML = '<tr>' + totalBGDHeaders.map(h => `<th>${escapeHtml(h[0])}</th>`).join('') + '</tr>';
+
+      const ca = document.getElementById('totalBGDCaSanXuat').value;
+      totalBGDRows = (totalBGDAllRows || []).filter(row => !ca || String(row.caSanXuat || '').trim() === ca);
+
+      document.getElementById('totalBGDKpiRows').textContent = formatNumber(totalBGDRows.length);
+      document.getElementById('totalBGDKpiKhoan').textContent = formatMoney(sumRows(totalBGDRows, 'tienVuotKhoanBGD'));
+      document.getElementById('totalBGDKpiNL').textContent = formatMoney(sumRows(totalBGDRows, 'tienVuotKhoanNLBGD'));
+      document.getElementById('totalBGDKpiMoney').textContent = formatMoney(sumRows(totalBGDRows, 'tongTienBGD'));
+
+      if (!totalBGDRows.length) {
+        tbody.innerHTML = `<tr><td colspan="${totalBGDHeaders.length}" class="empty">Không có dữ liệu tiền Ban Giám Đốc.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = totalBGDRows.map(row => {
+        return '<tr>' + totalBGDHeaders.map(([title, key]) => {
+          if (['tienVuotKhoanBGD', 'tienVuotKhoanNLBGD', 'tongTienBGD'].includes(key)) {
+            return `<td class="num"><b>${formatMoney(row[key])}</b></td>`;
+          }
+          return `<td>${escapeHtml(row[key])}</td>`;
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+    function loadSupportRows() {
+      if (!options || !currentUser) return;
+      const isCurrentRequest = beginReportRequest('loadSupportRows');
+      const filters = {
+        caSanXuat: '',
+        fromDate: document.getElementById('supportFromDate').value,
+        toDate: document.getElementById('supportToDate').value
+      };
+
+      setBtnLoading('btnLoadSupport', true, 'Đang tải...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadSupport', false, '🔄 Tải lại');
+          supportAllRows = res.rows || [];
+          renderSupportTable();
+          showToast('Đã tải dữ liệu tiền hỗ trợ. Chọn ca sẽ lọc ngay trên bảng.', 'success');
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadSupport', false, '🔄 Tải lại');
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getSupportMoneyRows(currentUser, filters);
+    }
+
+    function renderSupportTable() {
+      const table = document.getElementById('supportTable');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+
+      thead.innerHTML = '<tr>' + supportHeaders.map(h => `<th>${escapeHtml(h[0])}</th>`).join('') + '</tr>';
+
+      const ca = document.getElementById('supportCaSanXuat').value;
+      supportRows = (supportAllRows || []).filter(row => !ca || String(row.caSanXuat || '').trim() === ca);
+
+      document.getElementById('supportKpiRows').textContent = formatNumber(supportRows.length);
+      document.getElementById('supportKpiSL').textContent = formatNumber(sumRows(supportRows, 'sanLuong'));
+      document.getElementById('supportKpiHours').textContent = formatNumber(sumRows(supportRows, 'soGio'));
+      document.getElementById('supportKpiMoney').textContent = formatMoney(sumRows(supportRows, 'tienHoTro'));
+
+      if (!supportRows.length) {
+        tbody.innerHTML = `<tr><td colspan="${supportHeaders.length}" class="empty">Không có dữ liệu tính tiền hỗ trợ.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = supportRows.map(row => {
+        const loaiTinhNorm = normalizeText(row.loaiTinh);
+        const isSoLuong = loaiTinhNorm.indexOf('soluong') >= 0;
+        const isSoNgay = loaiTinhNorm.indexOf('songay') >= 0;
+
+        return '<tr>' + supportHeaders.map(([title, key]) => {
+          if (key === 'tienHoTro' || key === 'donGiaHoTro') {
+            return `<td class="num"><b>${formatMoney(row[key])}</b></td>`;
+          }
+
+          if (key === 'soGio') {
+            return (!isSoLuong && !isSoNgay)
+              ? `<td class="num">${formatNumber(row[key])}</td>`
+              : '<td class="dash-cell">-</td>';
+          }
+
+          if (key === 'soNgay') {
+            return isSoNgay
+              ? `<td class="num">${formatNumber(row[key])}</td>`
+              : '<td class="dash-cell">-</td>';
+          }
+
+          if (key === 'sanLuong') {
+            return isSoLuong
+              ? `<td class="num">${formatNumber(row[key])}</td>`
+              : '<td class="dash-cell">-</td>';
+          }
+
+          return `<td>${escapeHtml(row[key])}</td>`;
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+    function onTotalCaChange() {
+      loadTotalMoneyRows();
+    }
+
+    function loadTotalMoneyRows() {
+      if (!options || !currentUser) return;
+      const isCurrentRequest = beginReportRequest('loadTotalMoneyRows');
+      const ca = document.getElementById('totalCaSanXuat').value;
+
+      const phuongPhapTinh =
+        document.getElementById('totalPhuongPhap').value;
+
+      const filters = {
+        caSanXuat: ca,
+        fromDate: document.getElementById('totalFromDate').value,
+        toDate: document.getElementById('totalToDate').value,
+        phuongPhapTinh: phuongPhapTinh
+      };
+
+      setBtnLoading('btnLoadTotal', true, 'Đang tính...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadTotal', false, '🔄 Tải lại');
+
+          totalAllRows = res.rows || [];
+          renderTotalMoneyTable();
+
+          showToast(
+            phuongPhapTinh === '2'
+              ? 'Đã tính tiền công nhân theo trung bình 3 vị trí VIM.'
+              : 'Đã tải dữ liệu tiền công nhân.',
+            'success'
+          );
+        })
+        .withFailureHandler(err => {
+          if (!isCurrentRequest()) return;
+          setBtnLoading('btnLoadTotal', false, '🔄 Tải lại');
+
+          // Không hiển thị kết quả cũ nếu tính toán thất bại.
+          totalAllRows = [];
+          renderTotalMoneyTable();
+
+          showToast(getErrorMessage(err), 'error');
+        })
+        .getWorkerTotalMoneyRows(currentUser, filters);
+    }
+
+    function renderTotalMoneyTable() {
+      const table = document.getElementById('totalTable');
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+
+      thead.innerHTML = '<tr>' + totalHeaders.map(h => `<th>${escapeHtml(h[0])}</th>`).join('') + '</tr>';
+
+      totalRows = totalAllRows || [];
+
+      document.getElementById('totalKpiRows').textContent = formatNumber(totalRows.length);
+      document.getElementById('totalKpiVuotKhoan').textContent = formatMoney(sumRows(totalRows, 'tienVuotKhoan'));
+      document.getElementById('totalKpiHoTro').textContent = formatMoney(sumRows(totalRows, 'tienHoTro'));
+      document.getElementById('totalKpiVuotKhoanNL').textContent = formatMoney(sumRows(totalRows, 'tienVuotKhoanNL'));
+      document.getElementById('totalKpiMoney').textContent = formatMoney(sumRows(totalRows, 'tongTien'));
+
+      if (!totalRows.length) {
+        tbody.innerHTML = `<tr><td colspan="${totalHeaders.length}" class="empty">Không có dữ liệu tiền công nhân.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = totalRows.map(row => {
+        return '<tr>' + totalHeaders.map(([title, key]) => {
+          if (['tienVuotKhoan', 'tienHoTro', 'tienVuotKhoanNL', 'tongTien'].includes(key)) {
+            return `<td class="num"><b>${formatMoney(row[key])}</b></td>`;
+          }
+          return `<td>${escapeHtml(row[key])}</td>`;
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+    function openEditProduction(index) {
+      const row = productionRows[index];
+      if (!row) return;
+
+      document.getElementById('editRowNumber').value = row.rowNumber;
+      document.getElementById('editNgayLamViec').value = row.ngayLamViec || '';
+      document.getElementById('editCaSanXuat').value = row.caSanXuat || '';
+      document.getElementById('editLoaiSanPham').value = row.loaiSanPham || '';
+      document.getElementById('editNhomViTri').value = row.nhomViTri || '';
+      document.getElementById('editTenViTri').value = row.tenViTri || '';
+      document.getElementById('editTenNguyenLieu').value = row.tenNguyenLieu || '';
+      document.getElementById('editCaLamViec').value = row.caLamViec || '';
+      document.getElementById('editGioLamViec').value = row.gioLamViec || 0;
+      document.getElementById('editTongSanLuong').value = row.tongSanLuong || 0;
+      document.getElementById('editSanLuongHatDat').value = row.sanLuongHatDat || 0;
+      document.getElementById('editSanLuongHatTho').value = row.sanLuongHatTho || 0;
+      document.getElementById('editSanLuongHatMin').value = row.sanLuongHatMin || 0;
+      document.getElementById('editSoDien').value = row.soDien || 0;
+      document.getElementById('editTrangThaiHoatDong').value = row.trangThaiHoatDong || '';
+      document.getElementById('editTrangThai').value = row.TrangThai || 'Đã tạo';
+
+      document.getElementById('editModal').style.display = 'flex';
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').style.display = 'none';
+    }
+
+    function saveEditProduction() {
+      const rowNumber = document.getElementById('editRowNumber').value;
+      const data = {
+        ngayLamViec: document.getElementById('editNgayLamViec').value,
+        caSanXuat: document.getElementById('editCaSanXuat').value.trim(),
+        loaiSanPham: document.getElementById('editLoaiSanPham').value.trim(),
+        nhomViTri: document.getElementById('editNhomViTri').value.trim(),
+        tenViTri: document.getElementById('editTenViTri').value.trim(),
+        tenNguyenLieu: document.getElementById('editTenNguyenLieu').value.trim(),
+        caLamViec: document.getElementById('editCaLamViec').value.trim(),
+        gioLamViec: document.getElementById('editGioLamViec').value,
+        tongSanLuong: document.getElementById('editTongSanLuong').value,
+        sanLuongHatDat: document.getElementById('editSanLuongHatDat').value,
+        sanLuongHatTho: document.getElementById('editSanLuongHatTho').value,
+        sanLuongHatMin: document.getElementById('editSanLuongHatMin').value,
+        soDien: document.getElementById('editSoDien').value,
+        trangThaiHoatDong: document.getElementById('editTrangThaiHoatDong').value.trim(),
+        TrangThai: document.getElementById('editTrangThai').value
+      };
+
+      if (!data.ngayLamViec) {
+        showToast('Vui lòng chọn ngày làm việc.', 'error');
+        return;
+      }
+
+      setBtnLoading('btnSaveEdit', true, 'Đang lưu...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          setBtnLoading('btnSaveEdit', false, '💾 Lưu sửa');
+          closeEditModal();
+          showToast(res.message || 'Đã lưu sửa.', 'success');
+          loadProductionRows();
+        })
+        .withFailureHandler(err => {
+          setBtnLoading('btnSaveEdit', false, '💾 Lưu sửa');
+          showToast(getErrorMessage(err), 'error');
+        })
+        .updateProductionRow(currentUser, rowNumber, data);
+    }
+
+    function deleteProduction(index) {
+      const row = productionRows[index];
+      if (!row) return;
+
+      if (!confirm(`Bạn có chắc muốn xóa dòng phiếu của ${row.tenNhanVien} - ${row.ngayLamViec}?`)) {
+        return;
+      }
+
+      showToast('Đang xóa dòng phiếu...', 'info');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          showToast(res.message || 'Đã xóa.', 'success');
+          loadProductionRows();
+        })
+        .withFailureHandler(err => showToast(getErrorMessage(err), 'error'))
+        .deleteProductionRow(currentUser, row.rowNumber);
+    }
+
+    function exportTableToExcel(tableId, fileName) {
+      const table = document.getElementById(tableId);
+
+      if (!table || !table.querySelector('tbody tr')) {
+        showToast('Không có dữ liệu để tải Excel.', 'error');
+        return;
+      }
+
+      // =====================================================
+      // ESCAPE XML
+      // =====================================================
+      function escapeXml(value) {
+        return String(value == null ? '' : value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;');
+      }
+
+      // =====================================================
+      // CHUYỂN SỐ ĐANG HIỂN THỊ THEO VIỆT NAM
+      // SANG SỐ CHUẨN DÙNG TRONG EXCEL XML
+      //
+      // Ví dụ:
+      // 3,125      -> 3.125
+      // 2,64       -> 2.64
+      // 4.730.000  -> 4730000
+      // 176,5%     -> 176.5
+      // =====================================================
+      function parseVietnamNumber(text) {
+        let s = String(text == null ? '' : text)
+          .trim()
+          .replace(/\s/g, '')
+          .replace(/%/g, '');
+
+        if (!s) {
+          return null;
+        }
+
+        // Dấu . trên giao diện VN là phân cách hàng nghìn
+        // Dấu , là phần thập phân
+        s = s
+          .replace(/\./g, '')
+          .replace(',', '.');
+
+        const n = Number(s);
+
+        return Number.isFinite(n)
+          ? n
+          : null;
+      }
+
+      // =====================================================
+      // LẤY CÁC DÒNG CẦN XUẤT
+      // =====================================================
+      const rows = Array.from(table.rows);
+
+      if (!rows.length) {
+        showToast('Không có dữ liệu để tải Excel.', 'error');
+        return;
+      }
+
+      let xmlRows = '';
+
+      rows.forEach((row, rowIndex) => {
+        let cells = Array.from(row.cells);
+
+        // Phiếu sản lượng: bỏ cột Thao tác
+        if (tableId === 'productionTable' && cells.length) {
+          cells = cells.slice(1);
+        }
+
+        let xmlCells = '';
+
+        cells.forEach(cell => {
+          let text = String(cell.textContent || '').trim();
+
+          const isHeader = rowIndex === 0;
+
+          // Các ô có class num là dữ liệu số
+          const isNumeric =
+            !isHeader &&
+            cell.classList.contains('num');
+
+          const hasPercent =
+            text.indexOf('%') >= 0;
+
+          // ---------------------------------------------
+          // HEADER
+          // ---------------------------------------------
+          if (isHeader) {
+            xmlCells += `
+              <Cell ss:StyleID="Header">
+                <Data ss:Type="String">${escapeXml(text)}</Data>
+              </Cell>
+            `;
+            return;
+          }
+
+          // ---------------------------------------------
+          // Ô số
+          // ---------------------------------------------
+          if (isNumeric) {
+            const numberValue = parseVietnamNumber(text);
+
+            if (numberValue !== null) {
+
+              // Cột phần trăm:
+              // lưu 176.5 là NUMBER 176.5
+              // và chỉ thêm dấu % khi hiển thị
+              if (hasPercent) {
+                xmlCells += `
+                  <Cell ss:StyleID="PercentLiteral">
+                    <Data ss:Type="Number">${numberValue}</Data>
+                  </Cell>
+                `;
+              } else {
+                xmlCells += `
+                  <Cell ss:StyleID="Number">
+                    <Data ss:Type="Number">${numberValue}</Data>
+                  </Cell>
+                `;
+              }
+
+              return;
+            }
+          }
+
+          // ---------------------------------------------
+          // Ô text
+          // ---------------------------------------------
+          xmlCells += `
+            <Cell ss:StyleID="Text">
+              <Data ss:Type="String">${escapeXml(text)}</Data>
+            </Cell>
+          `;
+        });
+
+        xmlRows += `
+          <Row>
+            ${xmlCells}
+          </Row>
+        `;
+      });
+
+      // =====================================================
+      // FILE EXCEL XML
+      // =====================================================
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+    <?mso-application progid="Excel.Sheet"?>
+
+    <Workbook
+      xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+      xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:x="urn:schemas-microsoft-com:office:excel"
+      xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+      xmlns:html="http://www.w3.org/TR/REC-html40">
+
+      <Styles>
+
+        <Style ss:ID="Default" ss:Name="Normal">
+          <Alignment ss:Vertical="Center"/>
+          <Font ss:FontName="Arial" ss:Size="10"/>
+        </Style>
+
+        <Style ss:ID="Header">
+          <Alignment
+            ss:Horizontal="Center"
+            ss:Vertical="Center"
+            ss:WrapText="1"
+          />
+
+          <Font
+            ss:FontName="Arial"
+            ss:Size="10"
+            ss:Bold="1"
+            ss:Color="#FFFFFF"
+          />
+
+          <Interior
+            ss:Color="#0F766E"
+            ss:Pattern="Solid"
+          />
+
+          <Borders>
+            <Border
+              ss:Position="Bottom"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+            />
+            <Border
+              ss:Position="Left"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+            />
+            <Border
+              ss:Position="Right"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+            />
+            <Border
+              ss:Position="Top"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+            />
+          </Borders>
+        </Style>
+
+        <Style ss:ID="Text">
+          <Alignment
+            ss:Horizontal="Center"
+            ss:Vertical="Center"
+          />
+
+          <NumberFormat ss:Format="@"/>
+
+          <Borders>
+            <Border
+              ss:Position="Bottom"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Left"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Right"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Top"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+          </Borders>
+        </Style>
+
+        <Style ss:ID="Number">
+          <Alignment
+            ss:Horizontal="Center"
+            ss:Vertical="Center"
+          />
+
+          <!-- Tối đa 3 số thập phân -->
+          <NumberFormat ss:Format="0.###"/>
+
+          <Borders>
+            <Border
+              ss:Position="Bottom"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Left"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Right"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Top"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+          </Borders>
+        </Style>
+
+        <Style ss:ID="PercentLiteral">
+          <Alignment
+            ss:Horizontal="Center"
+            ss:Vertical="Center"
+          />
+
+          <!--
+            Đây là dấu % hiển thị,
+            KHÔNG nhân giá trị lên 100 lần.
+            176.5 sẽ hiển thị là 176,5%
+          -->
+          <NumberFormat ss:Format="0.###\\%"/>
+
+          <Borders>
+            <Border
+              ss:Position="Bottom"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Left"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Right"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+            <Border
+              ss:Position="Top"
+              ss:LineStyle="Continuous"
+              ss:Weight="1"
+              ss:Color="#CCCCCC"
+            />
+          </Borders>
+        </Style>
+
+      </Styles>
+
+      <Worksheet ss:Name="${escapeXml(fileName.substring(0, 31))}">
+
+        <Table>
+          ${xmlRows}
+        </Table>
+
+        <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+          <Selected/>
+          <FreezePanes/>
+          <FrozenNoSplit/>
+          <SplitHorizontal>1</SplitHorizontal>
+          <TopRowBottomPane>1</TopRowBottomPane>
+          <ActivePane>2</ActivePane>
+        </WorksheetOptions>
+
+      </Worksheet>
+
+    </Workbook>`;
+
+      // =====================================================
+      // DOWNLOAD
+      // =====================================================
+      const blob = new Blob(
+        ['\ufeff', xml],
+        {
+          type: 'application/vnd.ms-excel;charset=utf-8;'
+        }
+      );
+
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement('a');
+
+      a.href = url;
+
+      // Excel XML thật
+      a.download =
+        `${fileName}_${new Date().toISOString().slice(0, 10)}.xml`;
+
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+
+      showToast('Đã tải file Excel.', 'success');
+    }
+
+    function setBtnLoading(id, loading, text) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.disabled = loading;
+      btn.dataset.oldText = btn.dataset.oldText || btn.innerHTML;
+      btn.innerHTML = loading ? text : (text || btn.dataset.oldText);
+    }
+
+    function showToast(message, type) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = `toast ${type || 'info'}`;
+      toast.style.display = 'block';
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => {
+        toast.style.display = 'none';
+      }, 3200);
+    }
+
+    function getErrorMessage(err) {
+      return err && err.message ? err.message : String(err || 'Có lỗi xảy ra.');
+    }
+
+
+
+    function sumRows(rows, key) {
+      return roundNumber((rows || []).reduce((sum, row) => {
+        const n = Number(String(row[key] == null ? 0 : row[key]).replace(/,/g, ''));
+        return sum + (isNaN(n) ? 0 : n);
+      }, 0), 2);
+    }
+
+    function roundNumber(value, digits) {
+      const d = digits == null ? 2 : digits;
+      const p = Math.pow(10, d);
+      return Math.round((Number(value || 0) + Number.EPSILON) * p) / p;
+    }
+
+    function normalizeText(value) {
+      return String(value || '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/\s+/g, '');
+    }
+
+    function renderStatus(value) {
+      const text = String(value || '');
+      let cls = '';
+      if (text === 'Đã phê duyệt') cls = 'approved';
+      if (text === 'Đã tạo') cls = 'created';
+      if (text === 'Đã hủy') cls = 'cancelled';
+      return `<span class="badge ${cls}">${escapeHtml(text)}</span>`;
+    }
+
+    function isNumericKey(key) {
+      return [
+        'gioLamViec', 'tongSanLuong', 'sanLuongHatDat',
+        'sanLuongHatTho', 'sanLuongHatMin', 'soDien'
+      ].includes(key);
+    }
+
+    function isKhoanNumericKey(key) {
+      return [
+        'sanLuongKhoan',
+        'sanKhoanLuongThucTe',
+        'heSoLuongToiThieuVung',
+        'heSoLuongCoBan',
+        'heSoLuongKhoan',
+        'tyLeHuong',
+        'tongSanLuong',
+        'soGio',
+        'soGioMotCong',
+        'soCongTinhTien'
+      ].includes(key);
+    }
+
+
+    function isBGDNumericKey(key) {
+      return [
+        'sanLuongKhoan',
+        'sanLuongThucTe',
+        'heSoLuongToiThieuVung',
+        'heSoLuongCoBan',
+        'heSoLuongKhoan',
+        'tongGio',
+        'soGioMotCong',
+        'soCongTinhTien',
+        'soNguoiTrongNhom'
+      ].includes(key);
+    }
+
+    function formatNumber(value) {
+      const n = Number(value || 0);
+      return n.toLocaleString('vi-VN', {
+        maximumFractionDigits: 3
+      });
+    }
+
+    function formatMoney(value) {
+      const n = Number(value || 0);
+      return n.toLocaleString('vi-VN', {
+        maximumFractionDigits: 0
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
