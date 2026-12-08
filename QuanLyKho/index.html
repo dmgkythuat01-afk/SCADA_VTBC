@@ -2194,6 +2194,7 @@
 
 
           <div class="stock-action-row">
+            <button class="btn btn-primary" data-stock-excel-import onclick="StockExcelImport.choose('KhoNguyenLieu')">Cập nhật tồn kho từ Excel</button>
             <button class="btn btn-success" onclick="exportCurrentStockExcel()">Tải Excel tồn kho hiện tại</button>
             <button class="btn btn-warning" onclick="updateTonKhoDauFromCurrentStock()">Cập nhật tồn kho đầu</button>
           </div>
@@ -2266,6 +2267,7 @@
             </div>
 
             <div class="stock-action-row">
+              <button class="btn btn-primary" data-stock-excel-import onclick="StockExcelImport.choose('TonKhoDau')">Cập nhật tồn kho từ Excel</button>
               <button class="btn btn-warning" onclick="updateTonKhoDauFromCurrentStock()">Cập nhật tồn kho đầu</button>
               <button class="btn btn-primary" onclick="loadTonKhoDauData(false)">Tải dữ liệu</button>
               <button class="btn btn-success" onclick="exportTonKhoDauExcel()">Tải Excel tồn kho đầu</button>
@@ -7770,5 +7772,6 @@
 <?!= HtmlService.createHtmlOutputFromFile('ExportLotSelection').getContent(); ?>
 <?!= HtmlService.createHtmlOutputFromFile('ManualApprovalPhoto').getContent(); ?>
 <?!= HtmlService.createHtmlOutputFromFile('CurrentStockEditClient').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('StockExcelImportClient').getContent(); ?>
 </body>
 </html>

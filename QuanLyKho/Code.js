@@ -2676,29 +2676,28 @@ function getTonKhoDauSheet_() {
 
 function updateTonKhoDau(token) {
   requireInventoryRole_(token);
-
-  const ss = getSpreadsheet_();
-  const sourceSheet = getSheet_(SHEET_KHO_NGUYEN_LIEU);
-  const targetSheet = getTonKhoDauSheet_();
-
-  targetSheet.clearContents();
-
-  const lastRow = sourceSheet.getLastRow();
-  const lastCol = sourceSheet.getLastColumn();
-
-  if (lastRow > 0 && lastCol > 0) {
-    const values = sourceSheet.getRange(1, 1, lastRow, lastCol).getValues();
-    targetSheet.getRange(1, 1, lastRow, lastCol).setValues(values);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sourceSheet = getSheet_(SHEET_KHO_NGUYEN_LIEU);
+    const lastRow = sourceSheet.getLastRow();
+    const lastCol = sourceSheet.getLastColumn();
+    // Read before clearing the snapshot, and share the Excel import's write lock.
+    const values = lastRow > 0 && lastCol > 0
+      ? sourceSheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
+    const targetSheet = getTonKhoDauSheet_();
+    targetSheet.clearContents();
+    if (values.length) targetSheet.getRange(1, 1, lastRow, lastCol).setValues(values);
+    const data = readSheetRowsAsObjects_(targetSheet);
+    return {
+      success: true,
+      message: "Đã cập nhật tồn kho đầu từ sheet KhoNguyenLieu. Số dòng dữ liệu: " + data.rows.length,
+      headers: data.headers,
+      rows: data.rows
+    };
+  } finally {
+    lock.releaseLock();
   }
-
-  const data = readSheetRowsAsObjects_(targetSheet);
-
-  return {
-    success: true,
-    message: "Đã cập nhật tồn kho đầu từ sheet KhoNguyenLieu. Số dòng dữ liệu: " + data.rows.length,
-    headers: data.headers,
-    rows: data.rows
-  };
 }
 
 function getTonKhoDau(token) {

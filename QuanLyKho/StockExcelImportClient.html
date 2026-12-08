@@ -1,0 +1,77 @@
+<style>
+#stockExcelImportFile,#stockExcelImportDialog [hidden]{display:none!important}
+#stockExcelImportDialog{width:min(1060px,calc(100vw - 28px));max-height:90vh;box-sizing:border-box;border:0;border-radius:18px;padding:24px;color:#18352d;box-shadow:0 20px 70px #142c3440;overflow:auto}#stockExcelImportDialog::backdrop{background:#122b3870}#stockExcelImportDialog h2{margin:0 0 10px;font-size:22px}#stockExcelImportDialog p{line-height:1.5;overflow-wrap:anywhere}.stock-import-summary{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.stock-import-summary span{padding:10px 14px;border-radius:10px;background:#edf6f1}.stock-import-scroll{max-height:300px;overflow:auto;margin:12px 0}.stock-import-table{border-collapse:collapse;min-width:820px;width:100%;font-size:14px}.stock-import-table th,.stock-import-table td{padding:9px 11px;border:1px solid #dbe7e2;text-align:left;white-space:nowrap}.stock-import-table th{background:#edf6f1;position:sticky;top:0}.stock-import-table td.reason{white-space:normal;min-width:260px}.stock-import-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:18px}#stockExcelImportMessage{margin:12px 0}.stock-import-hint{color:#647b80;font-size:13px}
+@media(max-width:600px){#stockExcelImportDialog{padding:18px}.stock-import-actions .btn{flex:1}.stock-import-summary span{flex:1}}
+</style>
+<input id="stockExcelImportFile" type="file" accept=".xlsx,.xls" hidden>
+<dialog id="stockExcelImportDialog" aria-labelledby="stockExcelImportTitle">
+  <h2 id="stockExcelImportTitle">Cập nhật tồn kho từ Excel</h2>
+  <p id="stockExcelImportDestination"></p><p id="stockExcelImportFileName" class="stock-import-hint"></p>
+  <div id="stockExcelImportMessage" role="status"></div><div id="stockExcelImportResult"></div>
+  <div class="stock-import-actions"><button type="button" class="btn btn-light" id="stockExcelImportErrors" hidden>Tải danh sách lỗi</button><button type="button" class="btn btn-light" id="stockExcelImportClose">Đóng</button><button type="button" class="btn btn-success" id="stockExcelImportApply" disabled>Xác nhận cập nhật</button></div>
+</dialog>
+<script>
+const StockExcelFile=(()=>{
+ const required=['maNguyenLieu','MaKeToan','tenNguyenLieu','LotNo','khoiLuongNhap'],keys=required.slice(0,4),maxRows=20000;
+ const text=v=>String(v??'').normalize('NFC').trim();let readerPromise=null;
+ function reader(){
+  if(window.XLSX?.version==='0.20.3')return Promise.resolve(window.XLSX);
+  if(readerPromise)return readerPromise;
+  readerPromise=new Promise((resolve,reject)=>{const tag=document.createElement('script');tag.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';tag.integrity='sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT';tag.crossOrigin='anonymous';tag.onload=()=>{if(window.XLSX?.version==='0.20.3')resolve(window.XLSX);else{readerPromise=null;tag.remove();reject(Error('Bộ đọc Excel không đúng phiên bản. Tải lại trang rồi thử lại.'));}};tag.onerror=()=>{readerPromise=null;tag.remove();reject(Error('Không tải được bộ đọc Excel. Kiểm tra kết nối mạng rồi chọn lại file.'));};document.head.appendChild(tag);});return readerPromise;
+ }
+ function columns(headers){const h=headers.map(text),out={};for(const key of required){if(h.filter(v=>v===key).length!==1)throw Error('Dòng tiêu đề cần có đúng một cột '+key+'.');out[key]=h.indexOf(key);}return out;}
+ function quantityHtml(value,attribute){
+  if(attribute!=null&&attribute!==''){if(!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(attribute))return value;return Number(attribute);}
+  const v=text(value);if(/^-?(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d+)?$/.test(v))return Number(v.replace(/\./g,'').replace(',','.'));return value;
+ }
+ function parseHtml(source){
+  const doc=new DOMParser().parseFromString(source,'text/html'),tables=doc.querySelectorAll('table');if(tables.length!==1)throw Error('File Excel dạng web cần có đúng một bảng dữ liệu.');
+  const lines=Array.from(tables[0].rows);if(!lines.length)throw Error('File không có dữ liệu.');const col=columns(Array.from(lines[0].cells,c=>c.textContent)),rows=[];
+  for(let r=1;r<lines.length;r++){const cells=Array.from(lines[r].cells);if(!cells.some(c=>text(c.textContent)))continue;const row={excelRow:r+1};for(const key of keys)row[key]=text(cells[col[key]]?.textContent);const qty=cells[col.khoiLuongNhap];row.khoiLuongNhap=quantityHtml(qty?.textContent||'',qty?.getAttribute('x:num'));rows.push(row);if(rows.length>maxRows)throw Error('File vượt '+maxRows+' dòng dữ liệu.');}
+  if(!rows.length)throw Error('File không có dòng nguyên liệu.');return {rows,sheetName:'Bảng Excel',htmlExport:true};
+ }
+ function parseWorkbook(book,lib){
+  if(!book.SheetNames||book.SheetNames.length!==1)throw Error('File phải có đúng một sheet.');
+  const sheet=book.Sheets[book.SheetNames[0]];if(!sheet)throw Error('Không đọc được sheet Excel.');
+  const ref=sheet['!fullref']||sheet['!ref'],end=ref?lib.utils.decode_range(ref).e:{r:0,c:0};if(end.r>maxRows)throw Error('Vùng dữ liệu Excel vượt '+maxRows+' dòng. Xóa các dòng trống định dạng thừa hoặc chia nhỏ file.');if(end.c>255)throw Error('Vùng dữ liệu vượt 256 cột. Xóa các cột trống định dạng thừa.');
+  const lines=lib.utils.sheet_to_json(sheet,{range:{s:{r:0,c:0},e:end},header:1,raw:true,defval:null,blankrows:true}),col=columns(lines[0]||[]),rows=[];
+  for(let r=1;r<lines.length;r++){
+   if(!lines[r]?.some(v=>v!==null&&v!==undefined&&text(v)!==''))continue;
+   const row={excelRow:r+1};for(const key of keys){const cell=sheet[lib.utils.encode_cell({r,c:col[key]})],value=lines[r][col[key]];row[key]=cell?.t==='n'&&Number.isSafeInteger(value)&&value>=0&&/^0{2,}$/.test(cell.z||'')?String(value).padStart(cell.z.length,'0'):text(value);if(cell?.t==='e')row.inputError='Ô '+key+' có lỗi Excel.';if(cell?.t==='d'||cell?.t==='n'&&lib.SSF?.is_date?.(cell.z))row.inputError='Ô '+key+' đang là kiểu ngày; chuyển mã/lô sang văn bản để đối chiếu chính xác.';if(cell?.t==='n'&&Math.abs(value)>Number.MAX_SAFE_INTEGER)row.inputError='Mã số vượt độ chính xác Excel; cần dùng ô văn bản.';}
+   const cell=sheet[lib.utils.encode_cell({r,c:col.khoiLuongNhap})];row.khoiLuongNhap=lines[r][col.khoiLuongNhap];if(cell?.t==='e'||cell?.t==='d'||cell?.t==='n'&&lib.SSF?.is_date?.(cell.z))row.inputError='Ô khối lượng có lỗi hoặc đang là kiểu ngày, cần sửa thành số.';
+   rows.push(row);
+  }
+  if(!rows.length)throw Error('File không có dòng nguyên liệu.');if(rows.length>maxRows)throw Error('File vượt '+maxRows+' dòng.');return {rows,sheetName:book.SheetNames[0],htmlExport:false};
+ }
+ async function parseBuffer(buffer){const bytes=new Uint8Array(buffer),encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8',prefix=new TextDecoder(encoding).decode(bytes.slice(0,4096));if(/<(?:html|table)\b/i.test(prefix))return parseHtml(new TextDecoder(encoding).decode(bytes));const lib=await reader();return parseWorkbook(lib.read(buffer,{type:'array',cellNF:true,cellText:true,sheetRows:maxRows+2}),lib);}
+ return {parseBuffer,parseWorkbook,quantityHtml};
+})();
+
+const StockExcelImport=(()=>{
+ const el=id=>document.getElementById(id),esc=v=>escapeHtml(String(v??''));let context=null,preview=null,busy=false,errors=[],sequence=0;
+ const message=(kind,value)=>showMessage('stockExcelImportMessage',kind,value);
+ function pending(value){busy=value;el('stockExcelImportClose').disabled=value;el('stockExcelImportApply').disabled=value||!preview?.updateCount;el('stockExcelImportErrors').disabled=value;document.querySelectorAll('[data-stock-excel-import]').forEach(b=>b.disabled=value);}
+ function choose(target){if(busy||!sessionToken||!['KhoNguyenLieu','TonKhoDau'].includes(target))return;context={target,token:sessionToken,rows:null,fileName:''};el('stockExcelImportFile').value='';el('stockExcelImportFile').click();}
+ function table(rows,failed){const headers=failed?['Dòng Excel','Mã NL','Mã kế toán','Tên nguyên liệu','LotNo','Khối lượng Excel','Lý do']:['Dòng Excel','Mã NL','Mã kế toán','Tên nguyên liệu','LotNo','Khối lượng cũ','Khối lượng mới'];return '<div class="stock-import-scroll"><table class="stock-import-table"><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+[r.excelRow,r.maNguyenLieu,r.MaKeToan,r.tenNguyenLieu,r.LotNo,failed?r.khoiLuongNhap:r.before,failed?r.reason:r.after].map((v,i)=>'<td'+(failed&&i===6?' class="reason"':'')+'>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
+ function render(data,done){errors=data.errors||[];el('stockExcelImportErrors').hidden=!errors.length;
+  el('stockExcelImportResult').innerHTML='<div class="stock-import-summary"><span>Tổng: <b>'+esc(data.totalRows)+'</b></span><span>'+(done?'Đã cập nhật':'Sẽ cập nhật')+': <b>'+esc(done?data.updatedCount:data.updateCount)+'</b></span><span>Giữ nguyên: <b>'+esc(data.unchangedCount)+'</b></span><span>Lỗi/chưa cập nhật: <b>'+esc(data.errorCount)+'</b></span></div>'+(done?'':'<p>Chỉ ghi cột <b>khoiLuongNhap</b> vào <b>'+esc(context.target)+'</b>. Không thêm dòng, không thay đổi các trường khác.</p>')+(!done&&data.sample?.length?'<h3>Xem trước tối đa 20 dòng thay đổi</h3>'+table(data.sample,false):'')+(errors.length?'<h3>Các dòng lỗi/chưa cập nhật</h3>'+table(errors.slice(0,200),true)+(errors.length>200?'<p>Hiển thị 200 dòng đầu. Bấm Tải danh sách lỗi để xem đầy đủ.</p>':''):'');
+  el('stockExcelImportApply').hidden=done;el('stockExcelImportApply').textContent='Xác nhận cập nhật '+(data.updateCount||0)+' dòng';
+ }
+ function previewReply(result,token){if(token!==sessionToken){pending(false);el('stockExcelImportDialog').close();return;}if(!result?.success)throw Error('Không đối chiếu được dữ liệu.');preview=result;render(result,false);message(result.errorCount?'info':'success','Đã đối chiếu. Kiểm tra kết quả trước khi xác nhận cập nhật.');pending(false);}
+ function fail(error,token){pending(false);if(token!==sessionToken){el('stockExcelImportDialog').close();return;}message('error',error.message||'Không xử lý được file Excel.');}
+ el('stockExcelImportFile').addEventListener('change',async()=>{
+  const file=el('stockExcelImportFile').files[0];if(!file||!context)return;const request={...context},id=++sequence;preview=null;errors=[];el('stockExcelImportResult').innerHTML='';el('stockExcelImportErrors').hidden=true;el('stockExcelImportApply').hidden=false;el('stockExcelImportApply').textContent='Xác nhận cập nhật';el('stockExcelImportDestination').textContent='Sheet sẽ cập nhật: '+request.target;el('stockExcelImportFileName').textContent=file.name;message('info','Đang đọc file và đối chiếu dữ liệu…');if(!el('stockExcelImportDialog').open)el('stockExcelImportDialog').showModal();pending(true);
+  try{if(!/\.(xlsx|xls)$/i.test(file.name))throw Error('Chọn file Excel .xlsx hoặc .xls.');if(file.size>10*1024*1024)throw Error('File vượt 10 MB. Vui lòng chia nhỏ file.');const data=await StockExcelFile.parseBuffer(await file.arrayBuffer());if(request.token!==sessionToken||id!==sequence){pending(false);el('stockExcelImportDialog').close();return;}context={...request,rows:data.rows,fileName:file.name};if(data.htmlExport)el('stockExcelImportFileName').textContent+=' · File Excel dạng web: dấu chấm phân nghìn, dấu phẩy thập phân.';
+   google.script.run.withSuccessHandler(res=>{try{if(id!==sequence)return;previewReply(res,request.token);}catch(error){fail(error,request.token);}}).withFailureHandler(error=>fail(error,request.token)).previewStockExcelImport(request.token,{target:request.target,rows:data.rows,fileName:file.name});
+  }catch(error){fail(error,request.token);}
+ });
+ el('stockExcelImportApply').onclick=()=>{
+  if(busy||!context||!preview?.updateCount)return;const request={...context},digest=preview.digest;if(request.token!==sessionToken){el('stockExcelImportDialog').close();return;}pending(true);message('info','Đang cập nhật '+request.target+'…');
+  google.script.run.withSuccessHandler(result=>{if(request.token!==sessionToken){pending(false);el('stockExcelImportDialog').close();return;}if(!result?.success){fail({message:'Chưa xác nhận được kết quả nhập. Tải lại kho để kiểm tra.'},request.token);return;}if(result.stale){preview=result.preview;render(preview,false);message('error',result.message);pending(false);return;}preview=null;render(result,true);message(result.errorCount?'info':'success',result.message);pending(false);showMessage(request.target==='TonKhoDau'?'tonKhoDauMessage':'stockActionMessage',result.errorCount?'info':'success',result.message);if(request.target==='TonKhoDau')loadTonKhoDauData(true);else loadStock(true);
+  }).withFailureHandler(error=>{preview=null;pending(false);if(request.token!==sessionToken){el('stockExcelImportDialog').close();return;}message('error',(error.message||'Lỗi kết nối.')+' Nếu mất kết nối khi ghi, tải lại kho và chọn lại file để đối chiếu trước khi tiếp tục.');}).applyStockExcelImport(request.token,{target:request.target,rows:request.rows,fileName:request.fileName,previewDigest:digest});
+ };
+ el('stockExcelImportClose').onclick=()=>{if(!busy)el('stockExcelImportDialog').close();};el('stockExcelImportDialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ el('stockExcelImportErrors').onclick=()=>{if(!errors.length)return;const columns=['excelRow','maNguyenLieu','MaKeToan','tenNguyenLieu','LotNo','khoiLuongNhap','reason'],cell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';},csv='\uFEFF'+[columns.map(cell).join(','),...errors.map(r=>columns.map(k=>cell(r[k])).join(','))].join('\r\n'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})),a=document.createElement('a');a.href=url;a.download='loi-cap-nhat-'+context.target+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ return {choose};
+})();
+</script>
