@@ -17,6 +17,13 @@ function setup(){
 }
 const rows=[{'Số KHSX':'KH01','Tên nguyên vật liệu':'<img src=x>','Đvt':'kg','Số lượng':12.5,_slip:{accountingCode:'00123',recipe:'Bài A',lots:'LOT-A, LOT-B',manufactured:'2026-01-02, ',expires:'2027-01-02, 2027-02-03'}}];
 
+test('planned manual slip reasons retain plan and recipe once across preview print and Word',()=>{
+ const state=setup(),base='[Theo kế hoạch: KH202611040738344401] Bài liệu: TGTV Lavender (Green)';
+ state.api.setData('TC01',[1,2].map(i=>({...rows[0],_slip:{...rows[0]._slip,recipe:base+' | Ngày SX: 2026-11-05 | STT bài liệu: '+i+' | KL cần xuất: 142.5 kg'}})),{},'','manual');
+ const check=html=>{a.equal((html.match(/Theo kế hoạch: KH202611040738344401/g)||[]).length,1);a.ok(html.includes('Bài liệu: TGTV Lavender (Green)'));a.ok(!html.includes('STT bài liệu:'));a.ok(!html.includes('KL cần xuất:'));a.ok(!html.includes('Ngày SX:'));};
+ check(state.el('autoProductionSlipPreview').innerHTML);state.api.print();check(state.output);state.api.word();check(state.wordFile.body);
+});
+
 test('manual and automatic cards share print preview without inactive reload clearing it',()=>{
  const {api,el}=setup();api.setData('TC01',rows,{recipient:'Người thủ công'},'','manual');
  api.setData('',[],null,'');a.equal(el('autoProductionSlipCard').hidden,false);a.ok(el('autoProductionSlipPreview').innerHTML.includes('Người thủ công'));

@@ -57,7 +57,12 @@ const AutoProductionSlip = (function() {
   function markup(printing) {
     const field = (key, initial='', placeholder='……………………') => editor.field(key,initial,placeholder,printing);
     const auto = (value,key) => String(value ?? '').trim() ? esc(value) : field(key,'','');
-    const reasons = [...new Set(rows.map(row => String((row._slip || {}).recipe || '').trim()).filter(Boolean))].join('; ');
+    const reasons = [...new Set(rows.map(row => {
+      const reason = String((row._slip || {}).recipe || '').trim();
+      // Ghi chú theo kế hoạch chứa chi tiết cân riêng từng dòng; bản in chỉ cần kế hoạch và bài liệu.
+      const plan = reason.match(/^\[?Theo kế hoạch:\s*([^\]]+)\]\s*Bài liệu:\s*([^|]+)/i);
+      return plan ? 'Theo kế hoạch: ' + plan[1].trim() + '] Bài liệu: ' + plan[2].trim() : reason;
+    }).filter(Boolean))].join('; ');
     const approvalDate = [...new Set(rows.map(row => {
       const value = dateText((row._slip || {}).approvalDate || row.thoiGianDuyet || row['Thời gian duyệt']).split(' ')[0];
       const match = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
