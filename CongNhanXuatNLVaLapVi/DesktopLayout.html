@@ -1,0 +1,79 @@
+<style>
+/* Chỉ thay bố cục trên màn hình lớn; không thay DOM, sự kiện hay dữ liệu. */
+@media screen and (min-width:1100px) {
+  html,body { font:15px/1.5 "Segoe UI",Tahoma,Arial,sans-serif; background:#f3f6fb; }
+  .login-page { padding:40px; background:radial-gradient(ellipse at top,#dceaff,transparent 65%),#f3f6fb; }
+  .login-card { max-width:440px; padding:32px; border:1px solid #dce4ef; border-radius:20px; box-shadow:0 20px 60px #16366c14; }
+  .logo { width:56px; height:56px; font-size:24px; border-radius:16px; }
+  h1 { font-size:26px; line-height:1.3; }
+  h2 { font-size:23px; line-height:1.35; }
+  h3 { font-size:19px; line-height:1.4; }
+  .sub-text { font-size:15px; line-height:1.6; }
+  label { font-size:15px; font-weight:650; margin:16px 0 6px; }
+  input,select,textarea { min-width:0; min-height:44px; height:auto; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px; font:16px/1.5 "Segoe UI",Tahoma,Arial,sans-serif; }
+  input:focus,select:focus,textarea:focus { outline:3px solid #2563eb20; border-color:#2563eb; }
+  .btn { min-height:44px; font-size:15px; font-weight:650; padding:10px 18px; border-radius:10px; line-height:1.5; transition:background .15s,box-shadow .15s; }
+  .btn:hover { box-shadow:0 3px 10px #16366c18; }
+  .btn:focus-visible,.tab-btn:focus-visible { outline:3px solid #60a5fa; outline-offset:3px; }
+  .btn-block { margin-top:22px; }
+  #appPage { width:100%; max-width:none; min-height:100vh; padding:22px 28px 40px 276px !important; }
+  .topbar { position:relative; top:auto; padding:20px 24px; margin:0 0 22px; border:1px solid #e0e7f0; border-radius:16px; box-shadow:0 4px 18px #16366c06; }
+  .topbar-main { gap:6px; padding-right:210px; }
+  .topbar h1 { font-size:24px; padding-right:0; }
+  .topbar-actions { top:20px; right:24px; gap:8px; }
+  .topbar-actions .btn { width:auto; min-width:80px; min-height:40px; font-size:14px; padding:8px 12px; }
+  .badge { padding:4px 10px; font-size:13px; border-radius:7px; }
+  #appPage .tabs { position:fixed; inset:0 auto 0 0; z-index:20; width:248px; height:100vh; height:100dvh; margin:0; padding:26px 14px; display:flex; flex-direction:column; gap:8px; overflow-y:auto; overflow-x:hidden; border-right:1px solid #183e6c; background:linear-gradient(165deg,#153b67,#0d2544); box-shadow:4px 0 24px #16366c0c; border-radius:0; }
+  #appPage .tabs::before { content:"DMG · SẢN XUẤT"; color:#fff; font-size:18px; font-weight:750; letter-spacing:.5px; padding:4px 12px 25px; }
+  #appPage .tabs::after { content:"Xuất nguyên liệu & lắp vỉ"; margin-top:auto; padding:24px 12px 4px; font-size:12px; color:#9eb6d2; }
+  #appPage .tabs .tab-btn { flex:0 0 auto; width:100%; min-height:52px; padding:12px 14px; display:flex; flex-direction:row; justify-content:flex-start; align-items:center; gap:12px; text-align:left; border:1px solid transparent; border-radius:11px; background:transparent; color:#dce8f6; font-size:15px; font-weight:600; line-height:1.4; box-shadow:none; }
+  #appPage .tabs .tab-icon { flex:0 0 25px; font-size:22px; line-height:1; }
+  #appPage .tabs .tab-btn:hover { background:#ffffff12; }
+  #appPage .tabs .tab-btn.active { background:#fff; color:#174c85; border-color:#fff; box-shadow:0 5px 18px #0002; }
+  .tab-panel { width:100%; min-width:0; max-width:none; }
+  .card { padding:24px; margin:0 0 22px; border:1px solid #dfe6ef; border-radius:16px; box-shadow:0 5px 20px #16366c05; }
+  .export-date-filter { display:flex; flex-wrap:wrap; align-items:end; gap:12px; padding:16px; margin:18px 0; border:1px solid #e0e7f0; border-radius:12px; background:#f7f9fc; }
+  .export-date-filter label { flex:0 0 100%; font-size:14px; margin:0; }
+  .export-date-filter input { width:190px; flex:0 1 190px; }
+  .export-date-filter > .btn { width:auto; }
+  .export-date-actions { display:flex; gap:8px; }
+  .export-date-actions .btn { width:auto; min-height:44px; font-size:15px; }
+  .plan-head { padding:18px; border:1px solid #dce5ef; border-radius:12px; margin:16px 0; box-shadow:none; }
+  .plan-head strong { font-size:22px; line-height:1.4; }
+  .plan-line,.stat { font-size:15px; line-height:1.5; }
+  .stat { padding:5px 10px; border-width:1px; }
+  .message,.empty { font-size:15px; line-height:1.6; padding:16px; }
+  .materials-table-wrap,.approved-export-card .materials-table-wrap { max-height:70vh; overflow:auto; border-width:1px; border-radius:12px; }
+  .materials-table,.approved-export-table,.approved-export-card .approved-export-table { min-width:1000px; width:100%; table-layout:auto; font-size:15px; }
+  .materials-table thead th,.materials-table tbody td,.approved-export-table th,.approved-export-table td,.approved-export-card .approved-export-table th,.approved-export-card .approved-export-table td { font-size:14px; line-height:1.5; padding:12px; border-bottom-width:1px; }
+  .table-btn { font-size:14px; min-height:38px; padding:8px 12px; }
+  .approved-export-card { margin-bottom:20px !important; scroll-margin-bottom:24px !important; }
+  .scan-card,.btp-detail-box,.tao-vien-card,.tao-vien-thung { border-width:1px; border-radius:12px; padding:16px; }
+  .scan-title,.btp-detail-line,.tao-vien-card-head { font-size:17px; line-height:1.5; }
+  .scan-value,.lapvi-meta,.lapvi-export-info,.lapvi-box-code,.lapvi-box-meta,.result-card-note,.result-input-row-meta,.lapvi-location-field label { font-size:15px; line-height:1.6; }
+  .lapvi-title,.lapvi-export-product,.result-card-title { font-size:21px; line-height:1.4; }
+  .qr-result-code,.lapvi-box-title,.result-input-row-title { font-size:18px; line-height:1.5; }
+  .btp-qty-input,.result-number-input,.lapvi-location-field input { min-height:44px !important; height:44px !important; font-size:17px !important; border-radius:10px; }
+  .lapvi-location-scan-btn { min-height:44px; font-size:15px; }
+  .lapvi-location-scan-icon { font-size:20px; }
+  .scan-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  .scan-grid > * { min-width:0; }
+  .lapvi-card,.lapvi-export-card,.lapvi-box-card,.result-card,.result-input-row { border-width:1px; border-radius:12px; }
+  .lapvi-export-head,.lapvi-export-body,.result-card { padding:18px; }
+  .lapvi-export-actions,.form-actions { gap:12px; }
+  .loading-box { max-width:440px; padding:28px; font-size:20px; }
+  #workerEpExportCard { padding:24px; font-size:15px; }
+  #workerEpExportCard h2 { font-size:23px; }
+  #workerEpExportCard h3,#workerEpExportCard .wep-product { font-size:19px; }
+  #workerEpExportCard .btn,#workerEpExportCard #wepReload,#workerEpExportCard .wep-actions .btn { min-height:44px; font-size:15px; padding:10px 16px; }
+  #workerEpExportCard .wep-controls { grid-template-columns:minmax(260px,1fr) minmax(240px,1.5fr); gap:18px; padding:18px; }
+  #workerEpExportCard label,#workerEpExportCard .wep-note,#workerEpExportCard .wep-code,#workerEpExportCard .message,#workerEpExportCard .empty { font-size:15px; line-height:1.6; }
+  #workerEpExportCard select,#workerEpExportCard input[type="date"] { height:46px; min-height:46px; font-size:16px; padding:8px 12px; }
+  #workerEpExportCard .wep-meta-grid { grid-template-columns:repeat(3,minmax(0,1fr)); font-size:16px; }
+  #workerEpExportCard .wep-meta-label,#workerEpExportCard .wep-table-hint,#workerEpExportCard .wep-action-section .wep-note { font-size:13px; }
+  #workerEpExportCard .wep-progress { font-size:18px; padding:12px 16px; }
+  #workerEpExportCard .wep-table,#workerEpExportCard .wep-table th { font-size:15px; }
+  #workerEpExportCard .wep-actions { display:flex; gap:12px; }
+  #workerEpExportCard .wep-actions .btn { width:auto; min-width:180px; }
+}
+</style>
