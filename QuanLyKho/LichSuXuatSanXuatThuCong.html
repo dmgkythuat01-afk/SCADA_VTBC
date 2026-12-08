@@ -25,7 +25,7 @@
 <div class="card report-card">
   <div class="card-title"><div>
     <h2>Dữ liệu phiếu xuất sản xuất thủ công</h2>
-    <p>Phiếu đã xuất từ PhieuXuatThuCong, lọc theo thời gian duyệt. Hiển thị tổng số lượng và lượng thực xuất của từng lô.</p>
+    <p>Phiếu đã xuất từ PhieuXuatThuCong, lọc theo thời gian duyệt; nếu chưa có ngày duyệt thì dùng thời gian lưu. Hiển thị tổng số lượng và lượng thực xuất của từng lô.</p>
   </div></div>
   <div class="report-filter-row auto-production-filters">
     <div class="field"><label for="manualProductionHistoryFrom">Từ ngày</label><input id="manualProductionHistoryFrom" type="date"></div>
@@ -102,7 +102,7 @@ const ManualProductionExportHistory = (function() {
         const item = document.createElement('li'); item.textContent = message; list.appendChild(item);
       });
       el('manualProductionHistoryWarnings').hidden = !(result.warnings || []).length;
-      showMessage('manualProductionHistoryMessage', 'success', 'Đã tải ' + rows.length + ' dòng, theo ngày duyệt từ ' + range.fromDate + ' đến ' + range.toDate + '.');
+      showMessage('manualProductionHistoryMessage', 'success', 'Đã tải ' + rows.length + ' dòng từ ' + range.fromDate + ' đến ' + range.toDate + ' (ngày duyệt; thiếu thì dùng ngày lưu).');
     }).withFailureHandler(fail).getManualProductionExportHistory(token, range);
   }
   function download() {

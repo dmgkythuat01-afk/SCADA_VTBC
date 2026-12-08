@@ -36,8 +36,10 @@ function buildManualProductionExportHistory_(exports, from, to) {
   const rows = [];
   exports.rows.forEach(function(source) {
     if (text(source.TrangThaiXuatThuCong).toLocaleLowerCase('vi') !== 'đã xuất') return;
-    const day = extractDateTextForReport_(source.thoiGianDuyet);
+    const approvalDay = extractDateTextForReport_(source.thoiGianDuyet);
+    const day = approvalDay || extractDateTextForReport_(source.thoiGianLuu);
     if (!day || day < from || day > to) return;
+    if (!approvalDay) warnings.add(text(source.PhieuXuatThuCongId) + ': Chưa có thời gian duyệt; dùng thời gian lưu để lọc ngày và điền ngày phiếu in.');
     const row = {};
     columns.forEach(function(column) {
       row[column[0]] = source[column[1]] === null || source[column[1]] === undefined ? '' : source[column[1]];
@@ -50,7 +52,7 @@ function buildManualProductionExportHistory_(exports, from, to) {
     row['Mã sản phẩm'] = '';
     row['Kho'] = text(source.IdKhoDaTru) || text(source.Id);
     row._slip = {
-      approvalDate: extractDateTextForReport_(source.thoiGianDuyet),
+      approvalDate: day,
       accountingCode: text(source.MaKeToan), recipe: text(source.ghiChu),
       lotQuantities: allocation.quantities, lotAllocationWarning: allocation.warning,
       lots: text(source.LotNo), manufactured: String(source.ngaySanXuat || ''),
