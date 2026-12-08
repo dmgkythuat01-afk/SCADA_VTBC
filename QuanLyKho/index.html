@@ -2261,11 +2261,12 @@
             <div class="card-title">
               <div>
                 <h2>Tồn kho đầu</h2>
-                <p>Dữ liệu lấy từ sheet TonKhoDau. Bấm Cập nhật tồn kho đầu ở menu Tồn kho hiện tại để chốt lại dữ liệu đầu kỳ.</p>
+                <p>Dữ liệu lấy từ sheet TonKhoDau. Bấm Cập nhật tồn kho đầu để sao chép toàn bộ dữ liệu hiện tại từ KhoNguyenLieu và chốt lại dữ liệu đầu kỳ.</p>
               </div>
             </div>
 
             <div class="stock-action-row">
+              <button class="btn btn-warning" onclick="updateTonKhoDauFromCurrentStock()">Cập nhật tồn kho đầu</button>
               <button class="btn btn-primary" onclick="loadTonKhoDauData(false)">Tải dữ liệu</button>
               <button class="btn btn-success" onclick="exportTonKhoDauExcel()">Tải Excel tồn kho đầu</button>
             </div>
@@ -5540,6 +5541,7 @@
 
     function updateTonKhoDauFromCurrentStock() {
       showMessage("stockActionMessage", "", "");
+      showMessage("tonKhoDauMessage", "", "");
 
       if (!confirm("Cập nhật tồn kho đầu?\n\nHệ thống sẽ tạo sheet TonKhoDau nếu chưa có. Nếu đã có, toàn bộ dữ liệu cũ trong TonKhoDau sẽ bị xóa và thay bằng dữ liệu hiện tại của sheet KhoNguyenLieu.")) {
         return;
@@ -5553,6 +5555,7 @@
 
           if (!res || !res.success) {
             showMessage("stockActionMessage", "error", "Không cập nhật được tồn kho đầu.");
+            showMessage("tonKhoDauMessage", "error", "Không cập nhật được tồn kho đầu.");
             return;
           }
 
@@ -5566,6 +5569,7 @@
         .withFailureHandler(function(err) {
           hideLoading();
           showMessage("stockActionMessage", "error", err.message || "Có lỗi khi cập nhật tồn kho đầu.");
+          showMessage("tonKhoDauMessage", "error", err.message || "Có lỗi khi cập nhật tồn kho đầu.");
         })
         .updateTonKhoDau(sessionToken);
     }
