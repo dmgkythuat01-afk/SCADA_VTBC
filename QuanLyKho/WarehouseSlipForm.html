@@ -3,20 +3,20 @@
 const WarehouseSlipForm = (function() {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const baseStyles = `
-    .warehouse-slip { box-sizing:border-box; color:#000; font:12pt "Times New Roman",serif; line-height:1.3; }
+    .warehouse-slip { box-sizing:border-box; color:#000; font:12pt Arial,Tahoma,sans-serif; line-height:1.45; }
     .warehouse-slip * { box-sizing:border-box; }
     .warehouse-slip .slip-top { display:flex; justify-content:space-between; gap:20px; align-items:flex-start; }
     .warehouse-slip .slip-company { font-weight:bold; text-transform:uppercase; }
     .warehouse-slip .slip-company-address { font-size:10pt; }
     .warehouse-slip .slip-document { border:1px solid #000; padding:4px 7px; font-size:10pt; white-space:nowrap; line-height:1.5; }
-    .warehouse-slip h1 { margin:10px 0 2px; text-align:center; font:bold 20pt "Times New Roman",serif; }
+    .warehouse-slip h1 { margin:10px 0 2px; text-align:center; font:bold 20pt Arial,Tahoma,sans-serif; }
     .warehouse-slip .slip-date, .warehouse-slip .slip-number { text-align:center; margin:3px 0; }
     .warehouse-slip .slip-date { font-style:italic; }
     .warehouse-slip .slip-info { margin:12px 0 8px; }
     .warehouse-slip .slip-info-row { display:flex; gap:24px; margin:3px 0; }
     .warehouse-slip .slip-info-row > :first-child { flex:1; }
     .warehouse-slip .slip-info-row > :nth-child(2) { width:30%; }
-    .warehouse-slip table { border-collapse:collapse; width:100%; table-layout:fixed; min-width:0; font:11pt "Times New Roman",serif; color:#000; }
+    .warehouse-slip table { border-collapse:collapse; width:100%; table-layout:fixed; min-width:0; font:11pt Arial,Tahoma,sans-serif; color:#000; }
     .warehouse-slip th,.warehouse-slip td { border:1px solid #000; padding:5px 4px; vertical-align:middle; overflow-wrap:anywhere; background:white; position:static; white-space:normal; }
     .warehouse-slip tbody tr:last-child td { border-bottom:1px solid #000; }
     .warehouse-slip th { text-align:center; font-weight:bold; }

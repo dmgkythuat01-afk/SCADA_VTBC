@@ -10,7 +10,7 @@ const WarehouseSlipWord = (function() {
   }
   function p(value,options={}) {
     const props = (options.title?'<w:pStyle w:val="Title"/>':'')+(options.keep?'<w:keepNext/>':'')+'<w:spacing w:before="'+(options.before || 0)+'" w:after="'+(options.after || 0)+'"/>'+(options.align?'<w:jc w:val="'+options.align+'"/>':'');
-    const runProps = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman"/><w:b w:val="'+(options.bold?'1':'0')+'"/><w:i w:val="'+(options.italic?'1':'0')+'"/><w:color w:val="000000"/><w:sz w:val="'+(options.size || 22)+'"/>';
+    const runProps = '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial"/><w:b w:val="'+(options.bold?'1':'0')+'"/><w:i w:val="'+(options.italic?'1':'0')+'"/><w:color w:val="000000"/><w:sz w:val="'+(options.size || 22)+'"/>';
     const content = String(value ?? '').replace(/\r/g,'').trim().split('\n').map((line,index)=>(index?'<w:br/>':'')+'<w:t xml:space="preserve">'+xml(line)+'</w:t>').join('');
     return '<w:p><w:pPr>'+props+'</w:pPr><w:r><w:rPr>'+runProps+'</w:rPr>'+content+'</w:r></w:p>';
   }
@@ -29,7 +29,7 @@ const WarehouseSlipWord = (function() {
   function cellContent(node,cellWidth,options) {
     if (node.classList.contains('slip-lot-group')) {
       const widths = [12,10,10].map(n=>Math.round(cellWidth*n/32));
-      return tableStart(widths,true)+Array.from(node.querySelectorAll('.slip-lot-row')).map(row=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+Array.from(row.children).map((part,i)=>cell(p(text(part),{size:20}),widths[i])).join('')+'</w:tr>').join('')+'</w:tbl>'+p('');
+      return tableStart(widths,true)+Array.from(node.querySelectorAll('.slip-lot-row')).map(row=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+Array.from(row.children).map((part,i)=>cell(p(text(part),{size:20,align:part.classList.contains('slip-center')?'center':'left'}),widths[i])).join('')+'</w:tr>').join('')+'</w:tbl>'+p('');
     }
     return p(text(node),options);
   }
@@ -47,7 +47,7 @@ const WarehouseSlipWord = (function() {
           let column=0,content='';
           Array.from(row.cells).forEach(node=>{
             if(node===lotGroup) {
-              Array.from(lotRow.children).forEach(part=>{content+=cell(p(text(part),{size:20}),widths[column++]);});
+              Array.from(lotRow.children).forEach(part=>{content+=cell(p(text(part),{size:20,align:part.classList.contains('slip-center')?'center':'left'}),widths[column++]);});
             } else {
               const options={size:20,align:node.classList.contains('slip-center')?'center':node.classList.contains('slip-number-cell')?'right':'left'};
               content+=cell(lotIndex===0?p(text(node),options):p(''),widths[column++],{merge:lotRows.length>1?(lotIndex===0?'restart':'continue'):''});
@@ -104,7 +104,7 @@ const WarehouseSlipWord = (function() {
       '_rels/.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
       'word/document.xml':documentXml(html),
       'word/_rels/document.xml.rels':'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
-      'word/styles.xml':'<?xml version="1.0" encoding="UTF-8"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="22"/><w:lang w:val="vi-VN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/></w:style></w:styles>'
+      'word/styles.xml':'<?xml version="1.0" encoding="UTF-8"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="22"/><w:lang w:val="vi-VN"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/></w:style></w:styles>'
     };
   }
   function zip(files) {

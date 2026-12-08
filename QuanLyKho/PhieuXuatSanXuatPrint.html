@@ -22,7 +22,7 @@ const AutoProductionSlip = (function() {
   let selected = '', rows = [], recipient = '', warning = '';
   const editor = WarehouseSlipForm.createEditor();
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-  const styles = WarehouseSlipForm.styles + WarehouseSlipForm.editorStyles;
+  const styles = WarehouseSlipForm.styles + WarehouseSlipForm.editorStyles + `.warehouse-slip .slip-number-cell.slip-center { text-align:center; }`;
   // Ngày theo từng vị trí lô; không sao chép ngày của lô đầu sang các lô còn lại.
   function dateText(value) {
     const text = String(value ?? '').trim();
@@ -38,7 +38,7 @@ const AutoProductionSlip = (function() {
     return Array.from({length:count}, (_, index) => {
       const label = count > 1 ? 'Lot ' + (index + 1) + ': ' : '';
       const values = [lots[index], dateText(manufactured[index]), dateText(expires[index])];
-      return '<div class="slip-lot-row">' + values.map((value,column) => '<div>' + label + (value ? esc(value) : editor.field('row'+rowIndex+'lot'+index+'field'+column,'','…',printing)) + '</div>').join('') + '</div>';
+      return '<div class="slip-lot-row">' + values.map((value,column) => '<div class="slip-center">' + label + (value ? esc(value) : editor.field('row'+rowIndex+'lot'+index+'field'+column,'','…',printing)) + '</div>').join('') + '</div>';
     }).join('');
   }
   function quantity(value) {
@@ -71,7 +71,7 @@ const AutoProductionSlip = (function() {
     const body = printRows().map((entry,index) => {
       const row = entry.row, rowKey = entry.key;
       const amount = quantity(row['Số lượng']);
-      return '<tr class="slip-data"><td class="slip-center">' + (index+1) + '</td><td>' + auto(row['Tên nguyên vật liệu'],'name'+rowKey) + '</td><td class="slip-center">' + auto((row._slip || {}).accountingCode,'code'+rowKey) + '</td><td class="slip-center">' + auto(row['Đvt'],'unit'+rowKey) + '</td><td class="slip-number-cell">' + auto(amount,'actual'+rowKey) + '</td><td class="slip-number-cell">' + auto(amount,'requested'+rowKey) + '</td><td colspan="3" class="slip-lot-group">' + lotGroup(row,rowKey,printing) + '</td><td>' + field('warehouseRow'+rowKey,'','') + '</td></tr>';
+      return '<tr class="slip-data"><td class="slip-center">' + (index+1) + '</td><td>' + auto(row['Tên nguyên vật liệu'],'name'+rowKey) + '</td><td class="slip-center">' + auto((row._slip || {}).accountingCode,'code'+rowKey) + '</td><td class="slip-center">' + auto(row['Đvt'],'unit'+rowKey) + '</td><td class="slip-number-cell slip-center">' + auto(amount,'actual'+rowKey) + '</td><td class="slip-number-cell slip-center">' + auto(amount,'requested'+rowKey) + '</td><td colspan="3" class="slip-lot-group">' + lotGroup(row,rowKey,printing) + '</td><td class="slip-center">' + field('warehouseRow'+rowKey,'','') + '</td></tr>';
     }).join('');
     const signatures = ['Người lập phiếu','Người nhận hàng','Thủ kho','Kế toán trưởng','Ban Giám đốc'].map((title,index) => '<div><strong>' + title + '</strong><em>(Ký, họ tên)</em><div>' + field('signature'+index,'','') + '</div></div>').join('');
     return `<section class="warehouse-slip">
