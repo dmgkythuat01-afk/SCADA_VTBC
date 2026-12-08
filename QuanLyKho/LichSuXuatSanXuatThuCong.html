@@ -1,0 +1,120 @@
+<style>
+  .report-filter-row.auto-production-filters {
+    grid-template-columns: 150px 150px max-content max-content minmax(220px, 1fr);
+    gap: 10px;
+  }
+  .auto-production-filters .field { min-width: 0; }
+  .auto-production-filters .btn {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+    border-radius: 10px;
+    margin-bottom: 3px;
+  }
+  @media (max-width: 1100px) {
+    .report-filter-row.auto-production-filters {
+      grid-template-columns: minmax(125px, 1fr) minmax(125px, 1fr) max-content max-content minmax(150px, 1.5fr);
+      gap: 8px;
+    }
+  }
+  @media (max-width: 760px) {
+    .report-filter-row.auto-production-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .auto-production-filters .auto-production-plan { grid-column: 1 / -1; }
+  }
+</style>
+<div class="card report-card">
+  <div class="card-title"><div>
+    <h2>Dữ liệu phiếu xuất sản xuất thủ công</h2>
+    <p>Phiếu đã xuất từ PhieuXuatThuCong, lọc theo thời gian duyệt. Hiển thị tổng số lượng và lượng thực xuất của từng lô.</p>
+  </div></div>
+  <div class="report-filter-row auto-production-filters">
+    <div class="field"><label for="manualProductionHistoryFrom">Từ ngày</label><input id="manualProductionHistoryFrom" type="date"></div>
+    <div class="field"><label for="manualProductionHistoryTo">Đến ngày</label><input id="manualProductionHistoryTo" type="date"></div>
+    <button id="manualProductionHistoryLoad" class="btn btn-primary" onclick="ManualProductionExportHistory.load()">Tải dữ liệu</button>
+    <button id="manualProductionHistoryExcel" class="btn btn-success" onclick="ManualProductionExportHistory.download()" disabled>Tải Excel</button>
+    <div class="field auto-production-plan"><label for="manualProductionHistoryPlan">Số KHSX</label>
+      <select id="manualProductionHistoryPlan" onchange="ManualProductionExportHistory.render()" disabled><option value="">Tất cả</option></select>
+    </div>
+  </div>
+  <div id="manualProductionHistoryTable" class="report-table-area" style="overflow-x:auto;max-width:100%">
+    <div class="empty">Chọn khoảng ngày rồi bấm Tải dữ liệu.</div>
+  </div>
+  <div id="manualProductionHistoryMessage" role="status"></div>
+  <details id="manualProductionHistoryWarnings" hidden style="margin-top:12px">
+    <summary>Cảnh báo dữ liệu theo lô</summary>
+    <ul id="manualProductionHistoryWarningList" style="max-height:180px;overflow:auto"></ul>
+  </details>
+</div>
+<script>
+const ManualProductionExportHistory = (function() {
+  let rows = [], headers = [], loadedRange = {}, requestId = 0, slipPeople = {}, slipWarning = '';
+  const el = id => document.getElementById(id);
+  function filteredRows() {
+    const selected = el('manualProductionHistoryPlan').value;
+    return rows.filter(row => !selected || String(row['Số KHSX'] ?? '').trim() === selected);
+  }
+  function resetPlans() {
+    const select = el('manualProductionHistoryPlan');
+    select.replaceChildren(new Option('Tất cả', ''));
+    const plans = [...new Set(rows.map(row => String(row['Số KHSX'] ?? '').trim()).filter(Boolean))];
+    plans.sort((a, b) => a.localeCompare(b, 'vi', {numeric: true})).forEach(plan => select.add(new Option(plan, plan)));
+    select.value = '';
+    select.disabled = !plans.length;
+  }
+  function render() {
+    const visible = filteredRows();
+    renderGenericReportTable('manualProductionHistoryTable', headers, visible, 'Không có phiếu xuất sản xuất thủ công phù hợp với bộ lọc.');
+    const table = el('manualProductionHistoryTable').querySelector('table');
+    if (table) { table.style.minWidth = '1800px'; table.style.whiteSpace = 'nowrap'; }
+    el('manualProductionHistoryExcel').disabled = !visible.length;
+    const plan = el('manualProductionHistoryPlan').value;
+    AutoProductionSlip.setData(plan, visible, slipPeople[plan], slipWarning, 'manual');
+  }
+  function load() {
+    const range = {fromDate: el('manualProductionHistoryFrom').value, toDate: el('manualProductionHistoryTo').value};
+    if (!range.fromDate || !range.toDate || range.fromDate > range.toDate) {
+      showMessage('manualProductionHistoryMessage', 'error', 'Vui lòng chọn khoảng ngày hợp lệ.'); return;
+    }
+    const id = ++requestId, token = sessionToken;
+    rows = []; headers = []; slipPeople = {}; slipWarning = ''; resetPlans(); render();
+    el('manualProductionHistoryWarnings').hidden = true;
+    el('manualProductionHistoryLoad').disabled = true;
+    showMessage('manualProductionHistoryMessage', 'info', 'Đang tải dữ liệu phiếu xuất sản xuất thủ công...');
+    function current() {
+      if (id !== requestId) return false;
+      if (token !== sessionToken) { el('manualProductionHistoryLoad').disabled = false; return false; }
+      return true;
+    }
+    function fail(error) {
+      if (!current()) return;
+      el('manualProductionHistoryLoad').disabled = false;
+      showMessage('manualProductionHistoryMessage', 'error', error.message || 'Không tải được dữ liệu.');
+    }
+    google.script.run.withSuccessHandler(function(result) {
+      if (!current()) return;
+      if (!result || !result.success) { fail({message: 'Không tải được dữ liệu.'}); return; }
+      rows = result.rows || []; headers = result.headers || []; loadedRange = range;
+      slipPeople = result.slipPeople || {}; slipWarning = result.slipWarning || '';
+      resetPlans(); render(); el('manualProductionHistoryLoad').disabled = false;
+      const list = el('manualProductionHistoryWarningList');
+      list.replaceChildren();
+      (result.warnings || []).forEach(function(message) {
+        const item = document.createElement('li'); item.textContent = message; list.appendChild(item);
+      });
+      el('manualProductionHistoryWarnings').hidden = !(result.warnings || []).length;
+      showMessage('manualProductionHistoryMessage', 'success', 'Đã tải ' + rows.length + ' dòng, theo ngày duyệt từ ' + range.fromDate + ' đến ' + range.toDate + '.');
+    }).withFailureHandler(fail).getManualProductionExportHistory(token, range);
+  }
+  function download() {
+    exportRowsToExcel('phieu-xuat-san-xuat-thu-cong_' + loadedRange.fromDate + '_' + loadedRange.toDate + '.xls', headers, excelRows(filteredRows()), 'manualProductionHistoryMessage', {numericColumns: ['Số lượng theo lô']});
+  }
+  function excelRows(sourceRows) { return AutoProductionExportHistory.excelRows(sourceRows); }
+  document.addEventListener('DOMContentLoaded', function() {
+    const parts = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'}).formatToParts(new Date());
+    const value = type => parts.find(part => part.type === type).value;
+    const today = value('year') + '-' + value('month') + '-' + value('day');
+    el('manualProductionHistoryFrom').value = today; el('manualProductionHistoryTo').value = today;
+  });
+  return {load: load, render: render, download: download, excelRows: excelRows};
+})();
+</script>

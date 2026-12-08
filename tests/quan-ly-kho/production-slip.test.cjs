@@ -16,6 +16,13 @@ function setup(){
  return {api,el,get output(){return output;},get printed(){return printed;},get wordFile(){return wordFile;}};
 }
 const rows=[{'Số KHSX':'KH01','Tên nguyên vật liệu':'<img src=x>','Đvt':'kg','Số lượng':12.5,_slip:{accountingCode:'00123',recipe:'Bài A',lots:'LOT-A, LOT-B',manufactured:'2026-01-02, ',expires:'2027-01-02, 2027-02-03'}}];
+
+test('manual and automatic cards share print preview without inactive reload clearing it',()=>{
+ const {api,el}=setup();api.setData('TC01',rows,{recipient:'Người thủ công'},'','manual');
+ api.setData('',[],null,'');a.equal(el('autoProductionSlipCard').hidden,false);a.ok(el('autoProductionSlipPreview').innerHTML.includes('Người thủ công'));
+ api.setData('KH01',rows,{recipient:'Người tự động'},'');api.setData('',[],null,'','manual');a.ok(el('autoProductionSlipPreview').innerHTML.includes('Người tự động'));
+ api.setData('',[],null,'');a.equal(el('autoProductionSlipCard').hidden,true);
+});
 test('slip renders accounting codes, both quantities, aligned lot dates and handwritten blanks',()=>{
  const {api,el}=setup();api.setData('KH01',rows,{recipient:'Nguyễn Văn A'},'');
  const html=el('autoProductionSlipPreview').innerHTML;

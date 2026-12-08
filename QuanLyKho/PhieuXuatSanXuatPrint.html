@@ -87,11 +87,15 @@ const AutoProductionSlip = (function() {
     el('autoProductionSlipWarning').textContent = warning;
     el('autoProductionSlipPreview').innerHTML = selected && rows.length ? '<style>' + styles + '</style>' + markup() : '';
   }
-  function setData(plan, visibleRows, person, sourceWarning) {
-    if (selected !== plan) editor.reset();
+  let sourceOwner = 'auto';
+  function setData(plan, visibleRows, person, sourceWarning, sourceKey) {
+    sourceKey = sourceKey || 'auto';
+    if (!plan && sourceOwner !== sourceKey) return;
+    if (selected !== plan || sourceOwner !== sourceKey) editor.reset();
+    sourceOwner = sourceKey;
     selected = plan; rows = visibleRows || []; recipient = (person || {}).recipient || '';
     warning = sourceWarning || (person || {}).warning || (selected && !recipient ? 'Chưa tra được người nhận hàng; phiếu để dấu … để điền tay.' : '');
-    if (selected && rows.some(row => !(row._slip || {}).accountingCode)) warning += (warning ? ' ' : '') + 'Có dòng chưa có mã kế toán; kiểm tra PhieuXuatNguyenLieu trước khi in.';
+    if (selected && rows.some(row => !(row._slip || {}).accountingCode)) warning += (warning ? ' ' : '') + 'Có dòng chưa có mã kế toán; kiểm tra ' + (sourceOwner === 'manual' ? 'PhieuXuatThuCong' : 'PhieuXuatNguyenLieu') + ' trước khi in.';
     const lotWarnings = [...new Set(rows.map(row => (row._slip || {}).lotAllocationWarning).filter(Boolean))];
     if (lotWarnings.length) warning += (warning ? ' ' : '') + lotWarnings.join(' ');
     refresh();
