@@ -115,6 +115,13 @@
   .result-input-row { display:grid; grid-template-columns:minmax(0,1fr) 115px; gap:6px 12px; align-items:center; padding:12px; margin:10px 0; }
   .result-input-row > .result-input-row-title,.result-input-row > .result-input-row-meta,.result-input-row > label { grid-column:1; min-width:0; overflow-wrap:anywhere; margin:0; }
   .result-input-row > .result-number-input { grid-column:2; grid-row:1/span 3; }
+  /* Card 4 chứa một nhóm trường lồng nhau, không dùng cột 115px của ô khối lượng. */
+  .result-input-row:has(> .lapvi-location-fields) { grid-template-columns:minmax(0,1fr) minmax(360px,480px); gap:6px 20px; align-items:center; }
+  .result-input-row > .lapvi-location-fields { grid-column:2; grid-row:1/span 2; width:100%; min-width:0; display:grid; grid-template-columns:110px minmax(0,1fr); gap:14px; margin:0; }
+  .lapvi-location-fields .lapvi-location-field label { font-size:14px; line-height:1.5; white-space:nowrap; }
+  .lapvi-location-fields .lapvi-location-scan-row { min-width:0; grid-template-columns:minmax(0,1fr) 90px; gap:8px; }
+  .lapvi-location-fields .lapvi-location-scan-btn { min-width:90px; min-height:44px; height:44px; padding:8px; border-width:1px; border-radius:10px; display:flex; align-items:center; justify-content:center; gap:6px; font-size:14px; line-height:1.4; }
+  .lapvi-location-fields .lapvi-location-scan-icon { display:inline; font-size:18px; margin:0; }
   #taoVienCardsBox,#approvedExportsBox,#lapViExportPlansBox { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; align-items:start; }
   #taoVienCardsBox > *,#approvedExportsBox > *,#lapViExportPlansBox > * { min-width:0; margin:0 !important; }
   #approvedExportsBox > .approved-export-card { grid-column:1/-1; }
