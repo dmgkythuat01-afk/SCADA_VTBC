@@ -19,6 +19,7 @@
       --border: #e5e7eb;
       --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
       --radius: 18px;
+      --font-ui: "Segoe UI", Tahoma, Arial, sans-serif;
     }
 
     * {
@@ -27,7 +28,8 @@
 
     body {
       margin: 0;
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: var(--font-ui);
+      line-height: 1.5;
       background:
         radial-gradient(circle at top left, rgba(37, 99, 235, 0.12), transparent 34%),
         linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
@@ -37,6 +39,11 @@
 
     .hidden {
       display: none !important;
+    }
+
+    input, select, textarea, button, option {
+      font-family: var(--font-ui);
+      line-height: 1.5;
     }
 
     .login-page {
@@ -121,7 +128,7 @@
       outline: none;
       transition: 0.2s;
       resize: vertical;
-      font-family: Arial, Helvetica, sans-serif;
+      font-family: var(--font-ui);
     }
 
     textarea:focus {
