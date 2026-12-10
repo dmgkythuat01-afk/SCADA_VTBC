@@ -7,13 +7,14 @@ const source = fs.readFileSync(path.join(__dirname, '../../QuanLySanLuong_DMG_v2
 function harness() {
  const tables = {
   CongNhan: [
-   ['maNhanVien','tenNhanVien','role','truongCaPhuTrach','caSanXuat'],
+   ['maNhanVien','tenNhanVien','role','truongCaPhuTrach','caSanXuat','loaiSanPham'],
    ['CN1','Một','Công nhân','Trưởng A','Viên Giặt'],
    ['CN2','Hai','Công nhân','Trưởng A','Thủy tinh'],
    ['CN3','Ba','Công nhân','Trưởng A','Speckle'],
    ['CN4','Bốn','Công nhân','Trưởng A','Gia dụng'],
    ['LA','Trưởng A','Trưởng ca','','Speckle'],
-   ['LB','Trưởng B','Trưởng ca','','Viên Giặt']
+   ['LB','Trưởng B','Trưởng ca','','Viên Giặt'],
+   ['LC','Trưởng Gia dụng','Trưởng ca','','Viên Giặt','Tẩy rửa gia dụng']
   ],
   CaSanXuat: [['caSanXuat','loaiSanPham'],['Viên Giặt','Viên giặt'],['Thủy tinh','Thủy tinh'],['Speckle','Speckle'],['Gia dụng','Tẩy rửa gia dụng']],
   CaLamViec: [['caLamViec'],['Ca ngày']],
@@ -44,10 +45,10 @@ for(const [ma,defaultLoai,ca] of [['CN1','Viên giặt','Viên Giặt'],['CN2','
   assert.ok(data.allowedLoaiSanPham.includes('Tẩy rửa gia dụng'));
   assert.equal(new Set(data.allowedLoaiSanPham.map(x=>x.toLowerCase())).size,data.allowedLoaiSanPham.length);
  });
- test(ma+': can save household cleaning without changing assigned workshop or leader',()=>{
+ test(ma+': can save household cleaning with the correct approver and original workshop',()=>{
   const h=harness();assert.equal(h.ctx.saveSanLuong({user:{maNhanVien:ma},items:[item]}).success,true);
   const row=Object.fromEntries(h.headers.map((key,i)=>[key,h.tables.SanLuongSanXuat[1][i]]));
-  assert.equal(row.loaiSanPham,'Tẩy rửa gia dụng');assert.equal(row.caSanXuat,ca);assert.equal(row.truongCaPhuTrach,'Trưởng A');assert.equal(row.TrangThai,'Đã tạo');
+  assert.equal(row.loaiSanPham,'Tẩy rửa gia dụng');assert.equal(row.caSanXuat,ca);assert.equal(row.truongCaPhuTrach,ma==='CN2'?'Trưởng Gia dụng':'Trưởng A');assert.equal(row.TrangThai,'Đã tạo');
  });
 }
 test('unrelated product types remain rejected without writing',()=>{
@@ -74,4 +75,35 @@ test('Speckle approval list excludes another leader worker regardless of product
 });
 test('Speckle leader cannot edit another leader pending row',()=>{
  const h=harness();pending(h,'Trưởng B');assert.throws(()=>h.ctx.updateProductionRowBeforeApprove({maNhanVien:'LA'},{...item,rowNumber:2}),/không có quyền/);assert.equal(h.writes.length,0);
+});
+
+test('glass household entries go to the household leader and reject the home leader',()=>{
+ const h=harness();h.ctx.saveSanLuong({user:{maNhanVien:'CN2'},items:[item]});
+ assert.throws(()=>h.ctx.approveProductionRow({maNhanVien:'LA'},2,'approve'),/không có quyền/);
+ assert.equal(h.ctx.getLeaderPendingByDateRange({maNhanVien:'LC'},{fromDate:'2026-12-01',toDate:'2026-12-31'}).length,1);
+ h.ctx.approveProductionRow({maNhanVien:'LC'},2,'approve');assert.equal(h.tables.SanLuongSanXuat[1][h.headers.indexOf('nguoiPheDuyet')],'Trưởng Gia dụng');
+});
+test('mixed products keep per-row approvers and bulk approval touches only owned rows',()=>{
+ const h=harness();h.ctx.saveSanLuong({user:{maNhanVien:'CN2'},items:[{...item,loaiSanPham:'Thủy tinh'},item]});
+ const i=h.headers.indexOf('truongCaPhuTrach');assert.equal(h.tables.SanLuongSanXuat[1][i],'Trưởng A');assert.equal(h.tables.SanLuongSanXuat[2][i],'Trưởng Gia dụng');
+ h.ctx.approveTicket({maNhanVien:'LC'},'DMG20261210120000001','approve');assert.equal(h.tables.SanLuongSanXuat[1][h.headers.indexOf('TrangThai')],'Đã tạo');
+});
+test('missing household leader fails before writes',()=>{const h=harness();h.tables.CongNhan=h.tables.CongNhan.filter(r=>r[0]!=='LC');assert.throws(()=>h.ctx.saveSanLuong({user:{maNhanVien:'CN2'},items:[item]}),/trưởng ca/i);assert.equal(h.writes.length,0);});
+test('ambiguous household leader fails before writes',()=>{const h=harness();h.tables.CongNhan.push(['LD','Người khác','Trưởng ca','','Viên Giặt','Tẩy rửa gia dụng']);assert.throws(()=>h.ctx.saveSanLuong({user:{maNhanVien:'CN2'},items:[item]}),/trưởng ca/i);assert.equal(h.writes.length,0);});
+test('submitted approver overrides are ignored',()=>{const h=harness();h.ctx.saveSanLuong({user:{maNhanVien:'CN2',truongCaPhuTrach:'Giả mạo'},items:[{...item,truongCaPhuTrach:'Giả mạo'}]});assert.equal(h.tables.SanLuongSanXuat[1][h.headers.indexOf('truongCaPhuTrach')],'Trưởng Gia dụng');});
+test('editing glass into household cleaning transfers pending ownership',()=>{
+ const h=harness();h.ctx.saveSanLuong({user:{maNhanVien:'CN2'},items:[{...item,loaiSanPham:'Thủy tinh'}]});
+ h.ctx.updateProductionRowBeforeApprove({maNhanVien:'LA'},{...item,rowNumber:2});
+ assert.equal(h.tables.SanLuongSanXuat[1][h.headers.indexOf('truongCaPhuTrach')],'Trưởng Gia dụng');
+ assert.throws(()=>h.ctx.approveProductionRow({maNhanVien:'LA'},2,'approve'),/không có quyền/);
+});
+test('editing household cleaning back to glass returns ownership to home leader',()=>{
+ const h=harness();h.ctx.saveSanLuong({user:{maNhanVien:'CN2'},items:[item]});
+ h.ctx.updateProductionRowBeforeApprove({maNhanVien:'LC'},{...item,loaiSanPham:'Thủy tinh',rowNumber:2});
+ assert.equal(h.tables.SanLuongSanXuat[1][h.headers.indexOf('truongCaPhuTrach')],'Trưởng A');
+ assert.throws(()=>h.ctx.approveProductionRow({maNhanVien:'LC'},2,'approve'),/không có quyền/);
+});
+test('household leader can be resolved through workshop configuration',()=>{
+ const h=harness();h.tables.CongNhan.find(r=>r[0]==='LC')[4]='Gia dụng';h.tables.CongNhan.find(r=>r[0]==='LC')[5]='';
+ h.ctx.saveSanLuong({user:{maNhanVien:'CN2'},items:[item]});assert.equal(h.tables.SanLuongSanXuat[1][h.headers.indexOf('truongCaPhuTrach')],'Trưởng Gia dụng');
 });

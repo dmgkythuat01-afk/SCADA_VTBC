@@ -417,6 +417,34 @@ function makeTicketId_() {
   return 'DMG' + Utilities.formatDate(now_(), CONFIG.TZ, 'yyyyMMddHHmmssSSS');
 }
 
+// Chỉ chuyển phiếu Thủy tinh nhập Tẩy rửa gia dụng sang trưởng ca xưởng nhận.
+function isGlassWorker_(user) {
+  return lower_(user.caSanXuat) === lower_('Thủy tinh') ||
+    lower_(user.loaiSanPham) === lower_('Thủy tinh');
+}
+
+function getWorkerProductionApprovers_(user, items) {
+  const isGlassWorker = isGlassWorker_(user);
+  const householdProduct = lower_('Tẩy rửa gia dụng');
+  const needsHouseholdLeader = isGlassWorker && items.some(item =>
+    lower_(item.loaiSanPham) === householdProduct);
+  if (!needsHouseholdLeader) return items.map(() => user.truongCaPhuTrach);
+
+  const workshops = readObjects_(CONFIG.SHEETS.CA_SAN_XUAT);
+  const leaders = readObjects_(CONFIG.SHEETS.CONG_NHAN).filter(worker => {
+    if (lower_(worker.role) !== lower_(CONFIG.ROLES.LEADER)) return false;
+    const workshop = workshops.find(row => lower_(row.caSanXuat) === lower_(worker.caSanXuat));
+    const product = norm_(worker.loaiSanPham) || (workshop ? norm_(workshop.loaiSanPham) : '');
+    return lower_(product) === householdProduct && norm_(worker.tenNhanVien);
+  });
+  if (leaders.length !== 1) {
+    throw new Error('Cần cấu hình đúng một trưởng ca cho Tẩy rửa gia dụng trong sheet CongNhan.');
+  }
+  const leaderName = norm_(leaders[0].tenNhanVien);
+  return items.map(item => lower_(item.loaiSanPham) === householdProduct
+    ? leaderName : user.truongCaPhuTrach);
+}
+
 function saveSanLuong(payload) {
   const user = getCurrentWorker_(payload.user);
   const items = payload.items || [];
@@ -439,15 +467,16 @@ function saveSanLuong(payload) {
     }
   });
 
+  const approvers = getWorkerProductionApprovers_(user, cleanItems);
   const sh = ensureSanLuongHeader_();
   const ticketId = makeTicketId_();
   const createdAt = now_();
 
-  const rows = cleanItems.map(item => ([
+  const rows = cleanItems.map((item, index) => ([
     ticketId,
     user.maNhanVien,
     user.tenNhanVien,
-    user.truongCaPhuTrach,
+    approvers[index],
     user.caSanXuat,
     item.loaiSanPham,
     item.nhomViTri,
@@ -741,6 +770,18 @@ function updateProductionRowBeforeApprove(user, item) {
     soDien: clean.soDien,
     trangThaiHoatDong: clean.trangThaiHoatDong,
   };
+
+  // Khi đổi loại sản phẩm của phiếu Thủy tinh, quyền duyệt đi theo xưởng nhận.
+  const household = lower_('Tẩy rửa gia dụng');
+  if (lower_(getVal('loaiSanPham')) === household || lower_(clean.loaiSanPham) === household) {
+    const workerRow = findWorkerByMa_(getVal('maNhanVien'));
+    if (workerRow) {
+      const worker = buildUser_(workerRow);
+      if (isGlassWorker_(worker)) {
+        updates.truongCaPhuTrach = getWorkerProductionApprovers_(worker, [clean])[0];
+      }
+    }
+  }
 
   Object.keys(updates).forEach(h => {
     if (map[h]) sh.getRange(rowNumber, map[h]).setValue(updates[h]);
