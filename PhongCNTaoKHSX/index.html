@@ -5939,6 +5939,9 @@
 
 
     function resetLapViBoxSelections() {
+      if(typeof BatchBoxPicker!=='undefined'){
+        BatchBoxPicker.clear('lapViThung1');BatchBoxPicker.clear('lapViThung2');
+      }
       const select1 = document.getElementById(
         "lapViThung1"
       );
@@ -5961,6 +5964,20 @@
 
 
     function addLapViVTBCDraftBySide(side) {
+      if(typeof BatchBoxPicker==='undefined')return addLapViVTBCDraftSingleBySide(side);
+      const selectId=side===1?'lapViThung1':'lapViThung2', select=document.getElementById(selectId);
+      const ids=BatchBoxPicker.selected(selectId);
+      const recipe=selectedLapViVTBCProduct && (side===1?selectedLapViVTBCProduct.tenBaiLieu1:selectedLapViVTBCProduct.tenBaiLieu2);
+      if(!ids.length||!selectedLapViVTBCProduct||(side!==1&&side!==2)||ids.some(id=>{
+        const box=findLapViVTBCBox(id);
+        return !box||Number(box.khoiLuongThung)<=0||String(box.tenBaiLieu||'').trim().toLowerCase()!==String(recipe||'').trim().toLowerCase()||lapViVTBCDraftItems.some(row=>row.IdThungBanThanhPham===id);
+      })) {showMessage('lapViFormMessage','error','Vui lòng chọn các thùng đúng bài liệu, còn tồn và chưa có trong danh sách.');return;}
+      ids.forEach(id=>{select.value=id;addLapViVTBCDraftSingleBySide(side);});
+      BatchBoxPicker.clear(selectId);BatchBoxPicker.refresh();
+      showMessage('lapViFormMessage','success','Đã thêm '+ids.length+' thùng bài liệu '+side+' vào danh sách.');
+    }
+
+    function addLapViVTBCDraftSingleBySide(side) {
       showMessage(
         "lapViFormMessage",
         "",
@@ -6177,6 +6194,7 @@
 
 
     function renderLapViVTBCDraftTable() {
+      if(typeof BatchBoxPicker!=='undefined')BatchBoxPicker.refresh();
       const box =
         document.getElementById(
           "lapViDraftTableBox"
@@ -7784,5 +7802,6 @@
 <?!= HtmlService.createHtmlOutputFromFile('ViStockClient').getContent(); ?>
 <?!= HtmlService.createHtmlOutputFromFile('EpMangInBoxesClient').getContent(); ?>
 <?!= HtmlService.createHtmlOutputFromFile('Combo5PlansClient').getContent(); ?>
+<?!= HtmlService.createHtmlOutputFromFile('BatchBoxPicker').getContent(); ?>
 </body>
 </html>

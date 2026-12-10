@@ -27,7 +27,14 @@ const EpMangInBoxes=(()=>{
     el('epBoxDraft').querySelectorAll('[data-ep-remove]').forEach(button=>button.onclick=()=>{if(pending)return;draft.splice(Number(button.dataset.epRemove),1);newRequest();renderPicker();renderDraft();});
   }
   function changeProduct(){if(pending)return;if(draft.length&&!confirm('Đổi sản phẩm sẽ bỏ danh sách thùng đang chọn. Tiếp tục?')){el('epMangInTenSanPham').value=el('epMangInMaSanPham').value;return;}el('epMangInMaSanPham').value=el('epMangInTenSanPham').value;draft=[];newRequest();renderPicker();renderDraft();}
-  function add(){if(pending)return;if(loadedToken!==sessionToken){load();return;}const id=el('epBoxSelect').value,b=boxes.find(b=>b.IdThungDungVi===id);if(!b||b.maSanPham!==el('epMangInTenSanPham').value||!available(b)||draft.includes(id)){message('error','Vui lòng chọn thùng khả dụng.');return;}const fifo=fifoMessage(draft.concat(id),id);if(fifo){message('error',fifo);return;}draft.push(id);newRequest();message('','');renderPicker();renderDraft();}
+  function add(){
+    if(pending)return;if(loadedToken!==sessionToken){load();return;}
+    const ids=typeof BatchBoxPicker==='undefined'?[el('epBoxSelect').value].filter(Boolean):BatchBoxPicker.selected('epBoxSelect');
+    if(!ids.length||new Set(ids).size!==ids.length||ids.some(id=>{const b=boxes.find(b=>b.IdThungDungVi===id);return !b||b.maSanPham!==el('epMangInTenSanPham').value||!available(b)||draft.includes(id);})){message('error','Vui lòng chọn các thùng khả dụng, chưa có trong danh sách.');return;}
+    const fifo=fifoMessage(draft.concat(ids));if(fifo){message('error',fifo);return;}
+    draft.push(...ids);newRequest();message('success','Đã thêm '+ids.length+' thùng vào danh sách.');
+    if(typeof BatchBoxPicker!=='undefined')BatchBoxPicker.clear('epBoxSelect');renderPicker();renderDraft();
+  }
   function reset(){if(pending)return;editing=null;if(el('epMangInMode'))el('epMangInMode').value='CHON_TRUOC';updateMode();editingEpMangInSTT=null;draft=[];newRequest();['epMangInTenSanPham','epMangInMaSanPham','epMangInSoLuong'].forEach(id=>el(id).value='');el('epMangInSaveBtn').innerText='Tạo kế hoạch';el('epMangInSaveBtn').className='btn btn-success';message('','');renderPicker();renderDraft();}
   function open(){setupMode();if(loadedToken!==sessionToken){boxes=[];draft=[];editing=null;newRequest();load();}else{renderPicker();renderDraft();}}
   function load(){if(pending||!sessionToken)return;const token=sessionToken,sequence=++loadSequence;busy(true);message('info','Đang tải kế hoạch và thùng còn tồn…');

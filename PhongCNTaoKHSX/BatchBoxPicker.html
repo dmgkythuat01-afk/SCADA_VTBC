@@ -1,0 +1,51 @@
+<style>
+.batch-box-picker{position:relative;min-width:0;width:100%;font-size:14px}.batch-box-picker summary{cursor:pointer;list-style:none;padding:12px 14px;border:1px solid #cbd5e1;border-radius:10px;background:white;line-height:1.5;color:#173b56}.batch-box-picker summary::after{content:' ▾';float:right}.batch-box-picker[open]{z-index:25}.batch-box-popup{position:absolute;top:100%;left:0;right:0;min-width:280px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 14px 35px #173b5626;padding:12px;z-index:30}.batch-box-popup input[type=search]{width:100%;min-height:40px;margin-bottom:8px}.batch-box-list{max-height:300px;overflow:auto}.batch-box-list label{display:flex;align-items:flex-start;gap:10px;padding:10px 6px;margin:0;font-size:14px;line-height:1.5;font-weight:400;border-bottom:1px solid #edf2f7;cursor:pointer}.batch-box-list input[type=checkbox]{width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:2px 0}.batch-box-list label:has(input:disabled){opacity:.5;cursor:default}.batch-box-count{font-size:12px;color:#64748b;padding:7px 0 0}.batch-box-native{display:none!important}@media(max-width:650px){.batch-box-popup{position:relative;min-width:0}.batch-box-list{max-height:240px}}
+</style>
+<script>
+const BatchBoxPicker=(()=>{
+  const instances=new Map(),ids=['lapViThung1','lapViThung2','epBoxSelect','epBoxSelectCombo5'];
+  function used(id,value){return id.startsWith('lapViThung')&&typeof lapViVTBCDraftItems!=='undefined'&&lapViVTBCDraftItems.some(row=>row.IdThungBanThanhPham===value);}
+  function mount(select){
+    const root=document.createElement('details');root.className='batch-box-picker';
+    const summary=document.createElement('summary');root.appendChild(summary);
+    const popup=document.createElement('div');popup.className='batch-box-popup';root.appendChild(popup);
+    const search=document.createElement('input');search.type='search';search.placeholder='Tìm mã thùng, ngày sản xuất, vị trí…';search.setAttribute('aria-label','Tìm thùng');popup.appendChild(search);
+    const list=document.createElement('div');list.className='batch-box-list';popup.appendChild(list);
+    const count=document.createElement('div');count.className='batch-box-count';popup.appendChild(count);
+    select.classList.add('batch-box-native');select.after(root);
+    const state={select,root,summary,search,list,count,chosen:new Set()};instances.set(select.id,state);
+    search.oninput=()=>paint(state);
+    root.addEventListener('toggle',()=>{if(root.open){for(const other of instances.values())if(other!==state)other.root.open=false;paint(state);}});
+    paint(state);return state;
+  }
+  function paint(s){
+    const options=Array.from(s.select.options).filter(o=>o.value),allowed=new Set(options.filter(o=>!o.disabled&&!used(s.select.id,o.value)).map(o=>o.value));
+    for(const id of s.chosen)if(!allowed.has(id))s.chosen.delete(id);
+    s.summary.textContent=s.chosen.size?'Đã chọn '+s.chosen.size+' thùng — bấm để chọn thêm':(options.length?'Chọn một hoặc nhiều thùng':s.select.options[0]?.textContent.trim()||'Chưa có thùng');
+    const query=s.search.value.trim().toLocaleLowerCase('vi');s.list.replaceChildren();
+    options.filter(o=>o.textContent.toLocaleLowerCase('vi').includes(query)).forEach(option=>{
+      const label=document.createElement('label'),box=document.createElement('input'),text=document.createElement('span');box.type='checkbox';box.value=option.value;box.disabled=!allowed.has(option.value);box.checked=s.chosen.has(option.value);text.textContent=option.textContent.trim()+(used(s.select.id,option.value)?' · Đã thêm':'');label.append(box,text);s.list.appendChild(label);
+      box.onchange=()=>{if(box.checked)s.chosen.add(option.value);else s.chosen.delete(option.value);s.select.value=Array.from(s.chosen)[0]||'';s.select.dispatchEvent(new Event('change',{bubbles:true}));paint(s);};
+    });
+    s.count.textContent=s.chosen.size+' thùng đang chọn · Bấm “Thêm vào danh sách” để thêm.';
+  }
+  function refresh(){for(const id of ids){const select=document.getElementById(id);if(!select)continue;const state=instances.get(id);if(!state||state.select!==select)mount(select);else paint(state);}}
+  function selected(id){const s=instances.get(id);if(s){paint(s);return Array.from(s.chosen);}const value=document.getElementById(id)?.value;return value?[value]:[];}
+  function clear(id){const s=instances.get(id);if(s){s.chosen.clear();s.search.value='';s.root.open=false;paint(s);}}
+  const observer=new MutationObserver(records=>{
+    let changed=false;
+    records.forEach(r=>{
+      const select=r.target.matches?.('select')?r.target:r.target.closest?.('select');
+      if(select&&ids.includes(select.id)){
+        // Đổi sản phẩm/tải lại danh sách phải bỏ lựa chọn tạm như combobox gốc.
+        const state=instances.get(select.id);if(state){state.chosen.clear();state.search.value='';state.root.open=false;}
+        changed=true;
+      }
+      if(Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.matches?.('select')||n.querySelector?.('#epBoxSelectCombo5'))))changed=true;
+    });
+    if(changed)refresh();
+  });
+  observer.observe(document.body,{childList:true,subtree:true});refresh();
+  return {selected,clear,refresh};
+})();
+</script>
