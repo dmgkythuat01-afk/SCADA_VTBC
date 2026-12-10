@@ -39,7 +39,8 @@
   body {
     margin:0;
     background: radial-gradient(circle at top left,rgba(20,184,166,.20),transparent 32%), linear-gradient(180deg,#f0fdfa 0%,#f8fafc 46%,#eef7f6 100%);
-    font-family:Arial,Helvetica,sans-serif;
+    font-family:system-ui,-apple-system,'Segoe UI',sans-serif;
+    font-weight:400;
     color:var(--text);
     font-size:32px;
     padding-bottom:190px;
@@ -65,7 +66,7 @@
   .topbar h1 {
     font-size:34px;
     margin:0 0 12px;
-    font-weight:900;
+    font-weight:600;
     letter-spacing:.2px
   }
 
@@ -112,7 +113,7 @@
 
   label {
     display:block;
-    font-weight:800;
+    font-weight:600;
     margin:22px 0 12px;
     font-size:30px;
     color:#334155
@@ -166,7 +167,7 @@
     border:0;
     background:linear-gradient(135deg,var(--primary),var(--primary2));
     color:white;
-    font-weight:900;
+    font-weight:600;
     cursor:pointer;
     transition:.15s;
     box-shadow:0 8px 16px rgba(15,118,110,.18)
@@ -259,7 +260,7 @@
     padding:14px 6px;
     border-radius:24px;
     font-size:22px;
-    font-weight:900;
+    font-weight:600;
     box-shadow:none;
     min-height:106px
   }
@@ -288,7 +289,7 @@
   }
 
   .draftTitle,.ticketTitle {
-    font-weight:900;
+    font-weight:600;
     margin-bottom:7px;
     font-size:30px;
     line-height:1.35
@@ -301,7 +302,7 @@
     padding:5px 10px;
     border-radius:999px;
     font-size:24px;
-    font-weight:900;
+    font-weight:600;
     background:#e2e8f0;
     color:#334155;
     white-space:nowrap
@@ -364,14 +365,14 @@
     margin:0 0 8px;
     color:#0f172a;
     font-size:38px;
-    font-weight:900
+    font-weight:600
   }
 
   .alert {
     padding:12px 13px;
     border-radius:16px;
     margin:11px 0;
-    font-weight:800;
+    font-weight:600;
     line-height:1.4
   }
 
@@ -425,7 +426,7 @@
     border-radius: 26px;
     box-shadow: 0 18px 45px rgba(15, 23, 42, .22);
     font-size: 34px;
-    font-weight: 900;
+    font-weight:600;
     line-height: 1.35;
     margin-bottom: 14px;
     animation: toastIn .22s ease-out;
@@ -483,7 +484,7 @@
     border-radius:24px;
     padding:22px 12px;
     font-size:30px;
-    font-weight:950;
+    font-weight:600;
     line-height:1.25;
     box-shadow:var(--shadow2);
   }
@@ -736,7 +737,7 @@
 
   button {
     padding: 24px 26px;
-    font-weight: 900;
+    font-weight:600;
   }
 
   button:disabled {
@@ -895,7 +896,7 @@
     background: #ccfbf1;
     color: #064e3b;
     font-size: 30px;
-    font-weight: 900;
+    font-weight:600;
   }
 
   .ticketTable tr:nth-child(even) td {
@@ -909,7 +910,7 @@
 
   .ticketTable .num {
     text-align: right;
-    font-weight: 900;
+    font-weight:600;
   }
 
   .tableHint {
@@ -1304,7 +1305,7 @@
     border-radius: 24px !important;
     font-size: 24px !important;
     line-height: 1.06 !important;
-    font-weight: 950 !important;
+    font-weight:600 !important;
     text-align: center !important;
     white-space: normal !important;
     word-break: normal !important;
@@ -1409,8 +1410,8 @@
     border-radius: 26px !important;
     font-size: 29px !important;
     line-height: 1.02 !important;
-    font-weight: 950 !important;
-    letter-spacing: -0.8px !important;
+    font-weight:600 !important;
+    letter-spacing:normal !important;
     text-align: center !important;
     white-space: normal !important;
     word-break: keep-all !important;
@@ -1450,7 +1451,7 @@
       padding-left: 2px !important;
       padding-right: 2px !important;
       border-radius: 24px !important;
-      letter-spacing: -1px !important;
+      letter-spacing:normal !important;
     }
 
     .navBtn span {
@@ -1473,7 +1474,7 @@
       font-size: 23px !important;
       line-height: 1 !important;
       border-radius: 22px !important;
-      letter-spacing: -1.1px !important;
+      letter-spacing:normal !important;
     }
 
     .navBtn span {
@@ -1580,6 +1581,19 @@
     align-items:end;
   }
 
+
+  /* Thống nhất font tiếng Việt, giữ nguyên cỡ chữ và bố cục. */
+  input, select, button, textarea {
+    font-family:inherit;
+  }
+
+  h1, h2, h3, th, b, strong {
+    font-weight:600;
+  }
+
+  input[readonly] {
+    font-weight:500 !important;
+  }
 </style>
  </head>
  <body>
