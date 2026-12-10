@@ -247,19 +247,15 @@ function changePassword(user, oldPassword, newPassword) {
 function getWorkerAllowedLoaiSanPham_(user) {
   const list = [];
 
-  // Loại sản phẩm mặc định của công nhân
+  // Giữ loại sản phẩm của xưởng mình ở đầu danh sách và làm mặc định.
   if (norm_(user.loaiSanPham)) {
     list.push(norm_(user.loaiSanPham));
   }
 
-  // Đặc biệt:
-  // Công nhân ca Speckle được nhập thêm dữ liệu Tẩy rửa gia dụng
-  if (lower_(user.caSanXuat) === lower_('Speckle')) {
-    const extraLoai = 'Tẩy rửa gia dụng';
-
-    if (!list.some(x => lower_(x) === lower_(extraLoai))) {
-      list.push(extraLoai);
-    }
+  // Mọi công nhân đều được nhập thêm sản lượng Tẩy rửa gia dụng.
+  const extraLoai = 'Tẩy rửa gia dụng';
+  if (!list.some(x => lower_(x) === lower_(extraLoai))) {
+    list.push(extraLoai);
   }
 
   return list;
@@ -644,37 +640,13 @@ function requireLeader_(user) {
 }
 
 /**
- * Kiểm tra trưởng ca có quyền quản lý / phê duyệt dòng sản lượng hay không.
- *
- * Quy tắc:
- * 1. Bình thường: trưởng ca chỉ quản lý công nhân có truongCaPhuTrach = tên mình.
- * 2. Đặc biệt: trưởng ca có caSanXuat = "Speckle"
- *    được quản lý thêm toàn bộ công nhân có caSanXuat = "Viên Giặt".
+ * Trưởng ca chỉ quản lý / phê duyệt công nhân được phân công cho mình,
+ * không phụ thuộc ca sản xuất hoặc loại sản phẩm đang nhập.
  */
 function canLeaderManageProduction_(u, row) {
   if (!u || !row) return false;
 
-  // Quyền bình thường theo trưởng ca phụ trách
-  const isOwnWorker =
-    lower_(row.truongCaPhuTrach) === lower_(u.tenNhanVien);
-
-  if (isOwnWorker) {
-    return true;
-  }
-
-  // Quyền đặc biệt:
-  // Trưởng ca Speckle được duyệt thêm công nhân Viên Giặt
-  const isSpeckleLeader =
-    lower_(u.caSanXuat) === lower_('Speckle');
-
-  const isVienGiatWorker =
-    lower_(row.caSanXuat) === lower_('Viên Giặt');
-
-  if (isSpeckleLeader && isVienGiatWorker) {
-    return true;
-  }
-
-  return false;
+  return lower_(row.truongCaPhuTrach) === lower_(u.tenNhanVien);
 }
 
 function getLeaderApprovalData(user) {
