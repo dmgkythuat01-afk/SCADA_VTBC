@@ -1,0 +1,102 @@
+<style>
+.tp{display:grid;gap:12px;min-width:0;padding-bottom:16px}.tp h1,.tp h2,.tp p{margin:0}.tp h1{font-size:1.45rem}.tp h2{font-size:1rem}.tp-bar{display:flex;gap:8px;overflow-x:auto;padding:3px 1px 7px}.tp-bar button{flex:none;white-space:nowrap;background:#edf4f1;color:#163e34;border:0;border-radius:12px;padding:10px 14px}.tp-bar button[aria-pressed=true]{background:#176c55;color:white}.tp-card{background:white;border:1px solid #dce7e2;border-radius:16px;padding:14px;display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}.tp label{display:grid;gap:5px}.tp textarea,.tp select,.tp input[type=date]{width:100%;min-width:0;padding:9px;border:1px solid #bdcdc6;border-radius:8px;font:inherit}.tp-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.tp-members{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px}.tp-members label{display:flex;align-items:center;gap:6px;background:#f3f7f5;padding:7px;border-radius:8px}.tp-status{color:#854019;overflow-wrap:anywhere}.tp-meta{color:#506861;font-size:.86rem}.tp-actions{display:flex;flex-wrap:wrap;gap:8px}.tp button{min-height:42px;cursor:pointer}.tp button:disabled{opacity:.55}.tp-job{white-space:pre-wrap}
+</style>
+<script>
+const TeamPlans = (() => {
+  let tab = "day", review = "day", root, data, rpc, requestId, generation = 0;
+  const escape = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[ch]);
+  const date = value => String(value || "").split("-").reverse().join("/");
+  const button = (kind, label, selected) => '<button type="button" data-tab="'+kind+'" aria-pressed="'+selected+'">'+label+'</button>';
+  function frame() {
+    root.innerHTML = '<section class="tp"><h1>Kế hoạch</h1><div class="tp-bar" aria-label="Kế hoạch">'+
+      button("day","KH ngày",tab==="day")+button("week","KH tuần",tab==="week")+button("review","Đánh giá",tab==="review")+
+      '</div><p class="tp-status" role="status"></p><div class="tp-body"></div></section>';
+    root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
+  }
+  async function open(container, call) {
+    root = container; rpc = call; data = null;
+    const current = ++generation;
+    frame(); status("Đang tải kế hoạch…");
+    try {
+      const loaded = await call("load");
+      if (current !== generation || root.dataset.page !== "teamPlans") return;
+      data = loaded; draw();
+    } catch (error) { if (current === generation && root.dataset.page === "teamPlans") status(error.message); }
+  }
+  function status(message) { const el = root.querySelector(".tp-status"); if (el) el.textContent = message; }
+  function draw() {
+    frame();
+    if (!data) return status("Đang tải kế hoạch…");
+    const body = root.querySelector(".tp-body"); body.className = "tp-body tp";
+    if (tab === "review") return drawReviews(body);
+    const weekly = tab === "week", start = weekly ? data.monday : data.tomorrow;
+    const title = weekly ? data.week + " · " + date(start) + " – " + date(data.sunday) : "Ngày " + date(start);
+    body.innerHTML = '<div class="tp-card"><h2>'+escape(title)+'</h2><p class="tp-meta">'+(weekly ? "Đăng ký vào Chủ nhật hoặc thứ Hai." : "Đăng ký công việc cho ngày mai.")+'</p></div>';
+    const existing = data.jobs.filter(j => j.loai === tab && (weekly ? j.denNgay >= start && j.denNgay <= data.sunday : j.denNgay === start));
+    existing.forEach(j => body.append(jobCard(j)));
+    if (data.blocked) return status("Còn "+data.blocked+" việc đã đến hạn. Mở Đánh giá để hoàn tất trước khi đăng ký.");
+    if (weekly && ![0,1].includes(data.weekday)) return;
+    const form = document.createElement("form");
+    form.className = "tp"; form.innerHTML = '<div class="tp"></div><div class="tp-actions"><button type="button" class="m-secondary">Thêm việc</button><button class="m-primary" type="submit">Lưu kế hoạch</button></div>';
+    const list = form.firstElementChild;
+    const add = () => list.append(editor(weekly,start));
+    form.querySelector("[type=button]").onclick = add;
+    requestId = crypto.randomUUID();
+    form.onsubmit = event => {
+      event.preventDefault();
+      const items = [...list.children].map(card => ({
+        text: card.querySelector("textarea").value, source: card.querySelector("select")?.value || "",
+        members: [...card.querySelectorAll("input[type=checkbox]:checked")].map(i => i.value),
+        from: card.querySelector("[name=from]")?.value, to: card.querySelector("[name=to]")?.value
+      }));
+      save(form,"create",{kind:weekly?"week":"day",period:start,requestId,items});
+    };
+    add(); body.append(form);
+  }
+  function editor(weekly,start) {
+    const card = document.createElement("article"); card.className = "tp-card";
+    const continued = data.carryOptions || [];
+    card.innerHTML = '<label>Công việc<textarea rows="3" maxlength="2000" required></textarea></label>'+
+      (!weekly && continued.length ? '<label>Việc làm tiếp<select><option value="">Chọn nếu cần</option>'+continued.map(j=>'<option value="'+escape(j.maViec)+'">'+escape(date(j.denNgay) + ' · ' + j.noiDung)+'</option>').join("")+'</select></label>' : "")+
+      (weekly ? '<div class="tp-dates">'+["from","to"].map((name,i)=>'<label>'+(i?"Đến ngày":"Từ ngày")+'<input type="date" required name="'+name+'" min="'+start+'" max="'+data.sunday+'" value="'+(i?data.sunday:start)+'"></label>').join("")+'</div>' : "")+
+      '<div>Người thực hiện</div><div class="tp-members">'+data.members.map(m=>'<label><input type="checkbox" checked value="'+escape(m.id)+'">'+escape(m.name)+'</label>').join("")+'</div><button type="button" class="m-secondary">Bỏ thẻ này</button>';
+    const select = card.querySelector("select"), text = card.querySelector("textarea");
+    if (select) select.onchange = () => { const item = continued.find(j=>j.maViec===select.value); text.readOnly=!!item; if (item) text.value=item.noiDung; };
+    card.querySelector("button").onclick = () => card.remove();
+    return card;
+  }
+  function jobCard(job) {
+    const card = document.createElement("article"); card.className = "tp-card";
+    let names = []; try { names = JSON.parse(job.nguoiThucHien).map(m=>m.name); } catch (_) {}
+    card.innerHTML = '<h2 class="tp-job">'+escape(job.noiDung)+'</h2><p class="tp-meta">'+escape(names.join(", "))+'</p>'+
+      '<p class="tp-meta">'+date(job.tuNgay)+(job.tuNgay===job.denNgay?"":" – "+date(job.denNgay))+' · '+escape(job.trangThai || "Chưa đánh giá")+'</p>'+
+      (job.ghiChu ? '<p class="tp-job">'+escape(job.ghiChu)+'</p>' : '');
+    return card;
+  }
+  function drawReviews(body) {
+    const bar = document.createElement("div"); bar.className = "tp-bar";
+    bar.innerHTML = button("day","Đánh giá KH ngày",review==="day")+button("week","Đánh giá KH tuần",review==="week");
+    bar.querySelectorAll("button").forEach(b=>b.onclick=()=>{review=b.dataset.tab;draw();}); body.append(bar);
+    const jobs = data.jobs.filter(j=>j.loai===review && j.hanDanhGia <= data.today).sort((a,b)=>Number(!!a.trangThai)-Number(!!b.trangThai)||a.hanDanhGia.localeCompare(b.hanDanhGia));
+    if (!jobs.length) { const p=document.createElement("p"); p.textContent="Chưa có công việc đến hạn đánh giá.";body.append(p); }
+    jobs.forEach(job=>{
+      const card=jobCard(job); body.append(card);
+      if (job.trangThai) return;
+      const form=document.createElement("form");form.className="tp";
+      form.innerHTML='<label>Kết quả<select required><option value="">Chọn kết quả</option><option>Hoàn thành</option><option>Chưa hoàn thành</option><option>Hủy kế hoạch</option></select></label><label>Ghi chú<textarea rows="2" maxlength="2000"></textarea></label><button class="m-primary" type="submit">Lưu đánh giá</button>';
+      const select=form.querySelector("select"), note=form.querySelector("textarea");
+      select.onchange=()=>{note.required=!!select.value && select.value!=="Hoàn thành";};
+      form.onsubmit=e=>{e.preventDefault();save(form,"review",{id:job.maViec,status:select.value,note:note.value});};card.append(form);
+    });
+  }
+  async function save(form, action, payload) {
+    const submit=form.querySelector("[type=submit]");
+    if (submit.disabled) return;
+    submit.disabled=true;status("Đang lưu…");
+    try { await rpc(action,payload); if(root.dataset.page==="teamPlans") await open(root,rpc); }
+    catch(error) { if(form.isConnected) status(error.message || "Không lưu được."); }
+    finally { submit.disabled=false; }
+  }
+  return {open,close() { generation++; }};
+})();
+</script>

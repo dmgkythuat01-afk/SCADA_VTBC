@@ -263,7 +263,7 @@
     }
     function renderDateFilter() {
       const container = $("mobileDateFilter");
-      container.hidden = ["create", "account", "detail"].includes(M.page);
+      container.hidden = ["create", "account", "detail", "teamPlans"].includes(M.page);
       if (container.hidden) return;
       container.innerHTML =
         '<form id="mobileDateForm"><div class="m-date-toolbar"><strong>Ngày tạo phiếu</strong><div class="m-date-actions"><button class="m-primary" type="submit">Lọc</button><button id="mobileDateReset" type="button" aria-label="7 ngày gần nhất" title="7 ngày gần nhất">7 ngày</button></div></div><div class="m-date-fields">' +
@@ -447,6 +447,7 @@
               ],
             ];
       items.push(["maintenance", "Bảo dưỡng", "check"]);
+      items.push(["teamPlans", "Kế hoạch", "check"]);
       $("mobileNav").innerHTML = items
         .map(
           ([page, label, icon]) =>
@@ -475,6 +476,12 @@
       $("mobileContent").dataset.page = M.page;
       renderDateFilter();
       nav();
+      if (M.page === "teamPlans") {
+        const content = $("mobileContent");
+        if (!content.querySelector(".tp")) TeamPlans.open(content, (action, payload) => rpc("teamPlansApi", M.token, action, payload));
+        return;
+      }
+      TeamPlans.close();
       if (M.page === "maintenance") { PlannedMaintenance.open(); return; }
       (
         ({
