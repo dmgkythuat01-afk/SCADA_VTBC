@@ -1554,6 +1554,10 @@
       }
     }
     function showLogin() {
+      TeamPlans.reset();
+      PlannedMaintenance.reset();
+      MaintenancePlanBook.reset();
+      $("mobileContent").textContent = "";
       clearPending();
       M.data = null;
       M.token = "";
@@ -1638,8 +1642,11 @@
         input.type === "password" ? "Hiện" : "Ẩn";
     };
     $("mobileRefresh").onclick = () => {
+      if (M.busy) return;
+      if (M.page === "teamPlans") { TeamPlans.refresh(); return; }
       if (M.page === "maintenance") { PlannedMaintenance.load(); return; }
-      if (!M.busy) load().catch(error);
+      M.nextSnapshot = null;
+      load().catch(error);
     };
     $("mobileBrand").onclick = (e) => {
       e.preventDefault();
@@ -1677,22 +1684,6 @@
         ),
       ),
     );
-    setInterval(() => {
-      if (
-        M.data &&
-        !M.busy &&
-        !M.loading &&
-        !document.hidden &&
-        !["create"].includes(M.page) &&
-        !$("mobileReportDialog").open &&
-        !$("mobileReviewDialog").open
-      ) {
-        const y = window.scrollY;
-        load(true)
-          .then(() => window.scrollTo(0, y))
-          .catch(() => {});
-      }
-    }, 60000);
     if (M.token)
       load().catch((e) => {
         showLogin();

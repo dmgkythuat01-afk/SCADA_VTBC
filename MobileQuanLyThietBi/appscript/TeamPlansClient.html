@@ -24,15 +24,34 @@ const TeamPlans = (() => {
       '</div><p class="tp-status" role="status"></p><div class="tp-body"></div></section>';
     root.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; draw(); });
   }
+  const reads = new Map();
+  let busy = false;
+  function read(action, payload) {
+    const key = JSON.stringify([action,payload]);
+    if (reads.has(key)) return reads.get(key);
+    const pending = rpc(action,payload).catch(error => {
+      if (reads.get(key) === pending) reads.delete(key);
+      throw error;
+    });
+    reads.set(key,pending);
+    return pending;
+  }
   async function open(container, call) {
-    root = container; rpc = call; data = null;
+    root = container; rpc = call;
     const current = ++generation;
+    if (data) { draw(); return; }
     frame(); status("Đang tải kế hoạch…");
     try {
-      const loaded = await call("load");
+      const loaded = await read("load");
       if (current !== generation || root.dataset.page !== "teamPlans") return;
       data = loaded; draw();
     } catch (error) { if (current === generation && root.dataset.page === "teamPlans") status(error.message); }
+  }
+  function invalidate() { reads.clear(); data = null; }
+  function refresh() {
+    if (busy || !root || root.dataset.page !== "teamPlans") return;
+    invalidate();
+    return open(root,rpc);
   }
   function status(message) { const el = root.querySelector(".tp-status"); if (el) el.textContent = message; }
   function draw() {
@@ -182,7 +201,7 @@ const TeamPlans = (() => {
       const from=controls.elements.from.value,to=controls.elements.to.value;
       result.textContent="Đang tải lịch sử…";
       try {
-        const groups=await rpc("history",{kind:weekly?"week":"day",from,to});
+        const groups=await read("history",{kind:weekly?"week":"day",from,to});
         if (!result.isConnected || sequence!==latest) return;
         result.textContent="";
         if (!groups.length) return showJobs(result,[]);
@@ -225,12 +244,26 @@ const TeamPlans = (() => {
   }
   async function save(form, action, payload) {
     const submit=form.querySelector("[type=submit]");
-    if (submit.disabled) return;
-    submit.disabled=true;status("Đang lưu…");
-    try { await rpc(action,payload); if(root.dataset.page==="teamPlans") await open(root,rpc); }
-    catch(error) { if(form.isConnected) status(error.message || "Không lưu được."); }
-    finally { submit.disabled=false; }
+    if (submit.disabled || busy) return;
+    const epoch = sessionEpoch;
+    submit.disabled = true; busy = true;
+    status("Đang lưu…");
+    try {
+      await rpc(action,payload);
+      if (epoch !== sessionEpoch) return;
+      invalidate();
+      if (root.dataset.page === "teamPlans") await open(root,rpc);
+    } catch(error) {
+      if (epoch === sessionEpoch && form.isConnected) status(error.message);
+    } finally {
+      if (epoch === sessionEpoch) busy = false;
+      submit.disabled = false;
+    }
   }
-  return {open,close() { generation++; },reset() { generation++; tab = "today"; }};
+  let sessionEpoch = 0;
+  return {open,refresh,close() { generation++; },reset() {
+    generation++; sessionEpoch++; busy = false; invalidate(); tab = "today";
+  }};
+
 })();
 </script>
