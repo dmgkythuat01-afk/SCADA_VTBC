@@ -8,10 +8,12 @@
   #mobileNav button[data-id="teamPlans"]{order:-1}
   #mobileNav button span{white-space:normal;text-align:center;line-height:1.15}
 }
+.tp-picker{border:1px solid #bdcdc6;border-radius:8px;padding:8px 10px}.tp-picker summary{cursor:pointer}.tp-picker summary span{float:right;color:#506861}.tp-picker .tp-members{margin-top:6px}
+.tp-draft{overflow-x:auto}.tp-draft table{width:100%;border-collapse:collapse;text-align:left;font-size:.875rem}.tp-draft th,.tp-draft td{vertical-align:top;padding:7px;border-bottom:1px solid #dce7e2;overflow-wrap:anywhere}.tp-draft th{background:#edf4f1}.tp-draft td:first-child{min-width:105px}.tp-draft td:last-child{white-space:nowrap}
 </style>
 <script>
 const TeamPlans = (() => {
-  let tab = "today", root, data, rpc, requestId, generation = 0;
+  let tab = "today", root, data, rpc, generation = 0;
   const escape = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[ch]);
   const date = value => String(value || "").split("-").reverse().join("/");
   const button = (kind, label, selected) => '<button type="button" data-tab="'+kind+'" aria-pressed="'+selected+'">'+label+'</button>';
@@ -46,33 +48,76 @@ const TeamPlans = (() => {
     existing.forEach(j => body.append(jobCard(j)));
     if (data.blocked) return status("Còn "+data.blocked+" việc đã đến hạn. Mở Đánh giá để hoàn tất trước khi đăng ký.");
     if (weekly && ![0,1].includes(data.weekday)) return;
-    const form = document.createElement("form");
-    form.className = "tp"; form.innerHTML = '<div class="tp"></div><div class="tp-actions"><button type="button" class="m-secondary">Thêm việc</button><button class="m-primary" type="submit">Lưu kế hoạch</button></div>';
-    const list = form.firstElementChild;
-    const add = () => list.append(editor(weekly,start));
-    form.querySelector("[type=button]").onclick = add;
-    requestId = crypto.randomUUID();
+    const draft = [];
+    const form = editor(weekly, start);
+    const list = document.createElement("form");
+    list.className = "tp-card";
+    list.innerHTML = '<h2>Danh sách chờ lưu</h2><div class="tp-draft"></div><button class="m-primary" type="submit">Lưu KH</button>';
+    const table = list.querySelector(".tp-draft"), submit = list.querySelector("button");
+    const text = form.querySelector("textarea"), source = form.querySelector("select");
+    let requestId = crypto.randomUUID();
+    function renderDraft() {
+      submit.disabled = !draft.length;
+      table.innerHTML = draft.length ? '<table><thead><tr><th>Công việc</th><th>Người thực hiện</th>'+
+        (weekly ? '<th>Thời gian</th>' : '') + '<th>Thao tác</th></tr></thead><tbody>'+
+        draft.map((item,i)=>'<tr><td class="tp-job">'+escape(item.text)+'</td><td>'+
+          escape(data.members.filter(member=>item.members.includes(member.id)).map(member=>member.name).join(", "))+'</td>'+
+          (weekly ? '<td>'+date(item.from)+' – '+date(item.to)+'</td>' : '')+
+          '<td><button type="button" class="m-secondary" data-remove="'+i+'">Xóa</button></td></tr>').join("")+'</tbody></table>'
+        : '<p class="tp-meta">Chưa thêm công việc.</p>';
+      table.querySelectorAll("[data-remove]").forEach(button=>button.onclick=()=>{
+        if (submit.disabled) return;
+        draft.splice(Number(button.dataset.remove),1);
+        requestId = crypto.randomUUID();
+        renderDraft();
+      });
+    }
     form.onsubmit = event => {
       event.preventDefault();
-      const items = [...list.children].map(card => ({
-        text: card.querySelector("textarea").value, source: card.querySelector("select")?.value || "",
-        members: [...card.querySelectorAll("input[type=checkbox]:checked")].map(i => i.value),
-        from: card.querySelector("[name=from]")?.value, to: card.querySelector("[name=to]")?.value
-      }));
-      save(form,"create",{kind:weekly?"week":"day",period:start,requestId,items});
+      if (draft.length && submit.disabled) return;
+      const item = {text:text.value.trim(),source:source?.value || "",
+        members:[...form.querySelectorAll("input[type=checkbox]:checked")].map(i=>i.value),
+        from:form.elements.namedItem("from")?.value, to:form.elements.namedItem("to")?.value};
+      if (!item.text || !item.members.length) return status("Nhập công việc và chọn ít nhất một người.");
+      if (weekly && item.from > item.to) return status("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
+      if (item.source && draft.some(job=>job.source===item.source)) return status("Việc này đã có trong danh sách.");
+      if (draft.length >= 50) return status("Mỗi lần lưu tối đa 50 việc.");
+      draft.push(item);
+      requestId = crypto.randomUUID();
+      if (source) source.value = "";
+      text.readOnly = false;
+      text.value = "";
+      form.querySelector("details").open = false;
+      status("");
+      renderDraft();
+      text.focus();
     };
-    add(); body.append(form);
+    list.onsubmit = event => {
+      event.preventDefault();
+      if (draft.length) save(list,"create",{kind:weekly?"week":"day",period:start,requestId,items:draft.slice()});
+    };
+    renderDraft();
+    body.append(form,list);
   }
   function editor(weekly,start) {
-    const card = document.createElement("article"); card.className = "tp-card";
+    const card = document.createElement("form"); card.className = "tp-card";
     const continued = data.carryOptions || [];
     card.innerHTML = '<label>Công việc<textarea rows="3" maxlength="2000" required></textarea></label>'+
       (!weekly && continued.length ? '<label>Việc làm tiếp<select><option value="">Chọn nếu cần</option>'+continued.map(j=>'<option value="'+escape(j.maViec)+'">'+escape(date(j.denNgay) + ' · ' + j.noiDung)+'</option>').join("")+'</select></label>' : "")+
       (weekly ? '<div class="tp-dates">'+["from","to"].map((name,i)=>'<label>'+(i?"Đến ngày":"Từ ngày")+'<input type="date" required name="'+name+'" min="'+start+'" max="'+data.sunday+'" value="'+(i?data.sunday:start)+'"></label>').join("")+'</div>' : "")+
-      '<div>Người thực hiện</div><div class="tp-members">'+data.members.map(m=>'<label><input type="checkbox" checked value="'+escape(m.id)+'">'+escape(m.name)+'</label>').join("")+'</div><button type="button" class="m-secondary">Bỏ thẻ này</button>';
+      '<details class="tp-picker"><summary>Người thực hiện <span></span></summary><div class="tp-members">'+
+      data.members.map(m=>'<label><input type="checkbox" checked value="'+escape(m.id)+'">'+escape(m.name)+'</label>').join("")+
+      '</div></details><button type="submit" class="m-secondary">Thêm vào danh sách</button>';
     const select = card.querySelector("select"), text = card.querySelector("textarea");
-    if (select) select.onchange = () => { const item = continued.find(j=>j.maViec===select.value); text.readOnly=!!item; if (item) text.value=item.noiDung; };
-    card.querySelector("button").onclick = () => card.remove();
+    if (select) select.onchange = () => {
+      const item = continued.find(j=>j.maViec===select.value);
+      text.readOnly=!!item;
+      text.value=item ? item.noiDung : "";
+    };
+    const summary = card.querySelector("summary span");
+    const updateCount = () => { summary.textContent=card.querySelectorAll("input:checked").length+"/"+data.members.length; };
+    card.querySelector(".tp-members").addEventListener("change", updateCount);
+    updateCount();
     return card;
   }
   function jobCard(job) {
