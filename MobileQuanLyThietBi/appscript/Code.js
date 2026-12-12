@@ -14,7 +14,7 @@ function doGet(e) {
   }
   return template
     .evaluate()
-    .setTitle("DMG Mobile — Yêu cầu bảo trì")
+    .setTitle("DMG Kế hoạch công việc - Yêu cầu bảo trì")
     .addMetaTag(
       "viewport",
       "width=device-width, initial-scale=1, viewport-fit=cover",
