@@ -60,8 +60,16 @@ function teamPlansApi(token, action, payload) {
       SpreadsheetApp.flush();
       return {saved:true};
     }
+    if (action === "history") {
+      const {kind, from, to} = payload;
+      if (!["day","week"].includes(kind) || !teamPlanValidDate_(from) ||
+          !teamPlanValidDate_(to) || from > to ||
+          (kind === "week" && [from,to].some(day => new Date(day + "T00:00:00Z").getUTCDay() !== 1)))
+        throw Error("Khoảng lịch sử không hợp lệ.");
+      return teamPlanHistory_(jobs,kind,from,to);
+    }
     if (action !== "load") throw Error("Thao tác không hợp lệ.");
-    return {carryOptions:teamPlanCarryOptions_(jobs,today),members,today,tomorrow,monday,sunday,weekday,week:teamPlanWeek_(monday),jobs:jobs.filter(j => !j.trangThai || teamPlanDue_(j) >= teamPlanShift_(today,-14)).map(j => ({...j,hanDanhGia:teamPlanDue_(j)})),blocked:pending.length};
+    return {carryOptions:teamPlanCarryOptions_(jobs,today),members,today,tomorrow,historyStart:jobs.map(j=>j.tuNgay).filter(teamPlanValidDate_).sort()[0] || today,monday,sunday,weekday,week:teamPlanWeek_(monday),jobs:jobs.filter(j => !j.trangThai || teamPlanDue_(j) >= teamPlanShift_(today,-14)).map(j => ({...j,hanDanhGia:teamPlanDue_(j)})),blocked:pending.length};
   } finally {
     lock.releaseLock();
   }
@@ -99,4 +107,22 @@ function teamPlanCarryOptions_(jobs, today) {
     job.trangThai === "Chưa hoàn thành" && !continued.has(job.maViec))
     .sort((a,b) => a.denNgay.localeCompare(b.denNgay))
     .map(({maViec, noiDung, denNgay}) => ({maViec, noiDung, denNgay}));
+}
+
+function teamPlanMonday_(day) {
+  const weekday = new Date(day + "T00:00:00Z").getUTCDay();
+  return teamPlanShift_(day, -((weekday + 6) % 7));
+}
+function teamPlanHistory_(jobs, kind, from, to) {
+  const groups = new Map();
+  jobs.filter(j => j.loai === kind && teamPlanValidDate_(j.tuNgay)).forEach(job => {
+    const start = kind === "week" ? teamPlanMonday_(job.tuNgay) : job.tuNgay;
+    if (start < from || start > to) return;
+    if (!groups.has(start)) groups.set(start, {
+      start, end:kind === "week" ? teamPlanShift_(start,6) : start,
+      title:kind === "week" ? teamPlanWeek_(start) : "", jobs:[]
+    });
+    groups.get(start).jobs.push(job);
+  });
+  return [...groups.values()].sort((a,b) => b.start.localeCompare(a.start));
 }
