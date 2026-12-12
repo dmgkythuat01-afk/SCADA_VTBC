@@ -15,7 +15,11 @@
 .tp-history-dates label{min-width:0;font-size:.78rem}
 .tp .tp-history-dates input[type=date]{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;font-size:.82rem;padding:7px 5px}
 .tp-history-dates input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
-@media(max-width:380px){.tp .tp-history-dates{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+  .tp .tp-history-dates{grid-template-columns:minmax(0,1fr);gap:10px}
+  .tp .tp-history-dates label{width:100%;max-width:240px;font-size:12px}
+  .tp .tp-history-dates input[type=date]{appearance:none;-webkit-appearance:none;font-size:12px;min-height:34px;padding:5px 8px}
+}
 </style>
 <script>
 const TeamPlans = (() => {
