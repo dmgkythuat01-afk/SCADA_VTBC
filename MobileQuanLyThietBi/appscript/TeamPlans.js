@@ -50,8 +50,10 @@ function teamPlansApi(token, action, payload) {
       return {saved:true};
     }
     if (action === "reviewBatch") {
-      const {kind,items} = payload;
-      if (!["day","week"].includes(kind) || !Array.isArray(items) || !items.length) {
+      const {kind,items,extras = []} = payload;
+      if (!["day","week"].includes(kind) || !Array.isArray(items) || !Array.isArray(extras) ||
+          (!items.length && !extras.length) || extras.length > 50 ||
+          (extras.length && (kind !== "day" || payload.day !== today))) {
         throw Error("Danh sách đánh giá không hợp lệ.");
       }
       const eligible = new Map(jobs.filter(j => j.loai === kind && teamPlanDue_(j) <= today)
@@ -76,8 +78,40 @@ function teamPlansApi(token, action, payload) {
       if (pending.some(job => job.loai === kind && !seen.has(job.maViec))) {
         throw Error("Còn công việc chưa đánh giá. Hãy tải lại để kiểm tra danh sách.");
       }
+      const extraIds = new Set();
+      const extraValues = [];
+      for (const extra of extras) {
+        if (!extra || !/^[a-f0-9-]{36}$/i.test(extra.id || "") || extraIds.has(extra.id)) {
+          throw Error("Mã việc phát sinh không hợp lệ.");
+        }
+        extraIds.add(extra.id);
+        const text = String(extra.text || "").trim(), note = String(extra.note || "").trim();
+        const assigned = Array.isArray(extra.members) ? [...new Set(extra.members)] : [];
+        const people = members.filter(member => assigned.includes(member.id));
+        const status = extra.status;
+        if (!text || text.length > 2000 || !people.length || people.length !== assigned.length ||
+            !["Hoàn thành","Chưa hoàn thành"].includes(status) || note.length > 2000 ||
+            (status === "Chưa hoàn thành" && !note)) {
+          throw Error("Kiểm tra nội dung, người thực hiện và lý do của từng việc phát sinh.");
+        }
+        const id = "PS-" + extra.id;
+        const saved = eligible.get(id);
+        if (saved) {
+          if (saved.tuNgay !== today || saved.nguoiTao !== name || saved.noiDung !== text ||
+              saved.trangThai !== status || saved.ghiChu !== note ||
+              saved.nguoiThucHien !== JSON.stringify(people)) {
+            throw Error("Việc phát sinh đã được lưu với nội dung khác. Hãy tải lại.");
+          }
+          continue;
+        }
+        extraValues.push([group,kind,today,today,id,teamPlanCell_(text),JSON.stringify(people),"",
+          status,teamPlanCell_(note),teamPlanCell_(name),now,teamPlanCell_(name),now,""]);
+      }
       for (const {job,status,note} of updates) {
         sheet.getRange(job.row,9,1,6).setValues([[status,teamPlanCell_(note),teamPlanCell_(job.nguoiTao),job.lucTao,teamPlanCell_(name),now]]);
+      }
+      if (extraValues.length) {
+        sheet.getRange(sheet.getLastRow()+1,1,extraValues.length,15).setNumberFormat("@").setValues(extraValues);
       }
       SpreadsheetApp.flush();
       return {saved:true};

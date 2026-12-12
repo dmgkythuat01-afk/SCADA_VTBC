@@ -272,6 +272,68 @@ const TeamPlans = (() => {
     body.append(section);
     return section;
   }
+  let extraDay = "", extraDrafts = [];
+  function drawExtras(form, submit) {
+    if (extraDay !== data.today) { extraDay = data.today; extraDrafts = []; }
+    const section = groupCard(form,"KH phát sinh · " + date(data.today));
+    const list = document.createElement("div");
+    list.className = "tp-review";
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "m-primary tp-add-task";
+    add.textContent = "Thêm việc phát sinh";
+    section.append(list,add);
+    function render() {
+      list.replaceChildren();
+      add.disabled = extraDrafts.length >= 50;
+      submit.disabled = !form.querySelector(".tp-review-existing") && !extraDrafts.length;
+      extraDrafts.forEach((draft,index) => {
+        const card = document.createElement("div");
+        card.className = "tp-card";
+        card.innerHTML = '<h2>Việc phát sinh '+(index+1)+'</h2>'+
+          '<label>Công việc<textarea rows="2" maxlength="2000" required></textarea></label>'+
+          '<details class="tp-picker"><summary>Người thực hiện <span></span></summary><div class="tp-members">'+
+          data.members.map(m=>'<label><input type="checkbox" value="'+escape(m.id)+'">'+escape(m.name)+'</label>').join("")+
+          '</div></details><label>Kết quả<select><option>Hoàn thành</option><option>Chưa hoàn thành</option></select></label>'+
+          '<label>Lý do<textarea rows="2" maxlength="2000"></textarea></label>'+
+          '<div class="tp-actions"><button class="m-secondary" type="button">Xóa việc</button></div>';
+        const [text,note] = card.querySelectorAll("textarea");
+        const select = card.querySelector("select"), picker = card.querySelector("details");
+        const boxes = [...picker.querySelectorAll("input")];
+        text.value = draft.text;
+        note.value = draft.note;
+        select.value = draft.status;
+        boxes.forEach(box => { box.checked = draft.members.includes(box.value); });
+        const sync = () => {
+          draft.text = text.value;
+          draft.status = select.value;
+          draft.note = note.value;
+          draft.members = boxes.filter(box => box.checked).map(box => box.value);
+          note.required = select.selectedIndex === 1;
+          note.parentElement.hidden = !note.required;
+          picker.querySelector("summary span").textContent = draft.members.length+"/"+boxes.length;
+        };
+        card.addEventListener("input",sync);
+        card.addEventListener("change",sync);
+        card.querySelector("button").onclick = () => {
+          if (busy) return;
+          extraDrafts.splice(index,1);
+          render();
+          add.focus();
+        };
+        sync();
+        list.append(card);
+      });
+    }
+    add.onclick = () => {
+      if (busy || extraDrafts.length >= 50) return;
+      extraDrafts.push({id:crypto.randomUUID(),text:"",note:"",status:"Hoàn thành",members:data.members.map(m=>m.id)});
+      render();
+      list.lastElementChild.querySelector("textarea").focus();
+    };
+    render();
+    return list;
+  }
   function drawReviewCard(body, kind) {
     const jobs = data.jobs.filter(j => j.loai === kind && !j.trangThai && j.hanDanhGia <= data.today)
       .sort((a,b) => a.hanDanhGia.localeCompare(b.hanDanhGia));
@@ -279,7 +341,7 @@ const TeamPlans = (() => {
     summary.className = "tp-meta";
     summary.textContent = jobs.length ? jobs.length + " công việc cần đánh giá" : "Không có công việc cần đánh giá.";
     body.append(summary);
-    if (!jobs.length) return;
+    if (!jobs.length && kind === "week") return;
 
     const form = document.createElement("form");
     form.className = "tp-review";
@@ -293,6 +355,7 @@ const TeamPlans = (() => {
         form.append(heading);
       }
       const card = jobCard(job);
+      card.classList.add("tp-review-existing");
       const controls = document.createElement("div");
       controls.className = "tp-review";
       controls.innerHTML = '<label>Kết quả<select required><option value="">Chọn kết quả</option><option>Hoàn thành</option><option>Chưa hoàn thành</option><option>Hủy kế hoạch</option></select></label><label hidden>Lý do<textarea rows="2" maxlength="2000"></textarea></label>';
@@ -321,6 +384,7 @@ const TeamPlans = (() => {
     submit.type = "submit";
     submit.className = "m-primary";
     submit.textContent = "Lưu đánh giá " + (kind === "day" ? "KH ngày" : "KH tuần");
+    const extrasList = kind === "day" ? drawExtras(form,submit) : null;
     form.append(message,submit);
     body.append(form);
     form.onsubmit = event => {
@@ -345,7 +409,20 @@ const TeamPlans = (() => {
         first.focus();
         return;
       }
-      save(form,"reviewBatch",{kind,items},message);
+      const extras = extrasList ? extraDrafts.map(item => ({
+        ...item,text:item.text.trim(),note:item.status === "Hoàn thành" ? "" : item.note.trim(),members:item.members.slice()
+      })) : [];
+      const invalidExtra = extras.findIndex(item => !item.text || !item.members.length ||
+        (item.status === "Chưa hoàn thành" && !item.note));
+      if (invalidExtra >= 0) {
+        const item = extras[invalidExtra], card = extrasList.children[invalidExtra];
+        message.textContent = "Việc phát sinh " + (invalidExtra+1) + (!item.text ? " chưa có nội dung." :
+          !item.members.length ? " chưa chọn người thực hiện." : " chưa ghi lý do.");
+        (!item.text ? card.querySelector("textarea") : !item.members.length ? card.querySelector("summary") :
+          card.querySelectorAll("textarea")[1]).focus();
+        return;
+      }
+      if (items.length || extras.length) save(form,"reviewBatch",{kind,items,extras,day:data.today},message);
     };
   }
   async function save(form, action, payload, message) {
@@ -357,7 +434,13 @@ const TeamPlans = (() => {
     try {
       await rpc(action,payload);
       if (epoch !== sessionEpoch) return;
-      if (action === "reviewBatch") payload.items.forEach(item => reviewDrafts.delete(item.id));
+      if (action === "reviewBatch") {
+        payload.items.forEach(item => reviewDrafts.delete(item.id));
+        if (payload.extras.length) {
+          const saved = new Set(payload.extras.map(item => item.id));
+          extraDrafts = extraDrafts.filter(item => !saved.has(item.id));
+        }
+      }
       invalidate();
       if (root.dataset.page === "teamPlans") await open(root,rpc);
     } catch(error) {
@@ -372,7 +455,7 @@ const TeamPlans = (() => {
   }
   let sessionEpoch = 0;
   return {open,refresh,close() { generation++; },reset() {
-    generation++; sessionEpoch++; busy = false; reviewDrafts.clear(); invalidate(); tab = "today";
+    generation++; sessionEpoch++; busy = false; reviewDrafts.clear(); extraDrafts = []; extraDay = ""; invalidate(); tab = "today";
   }};
 
 })();
