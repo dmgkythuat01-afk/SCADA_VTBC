@@ -17,6 +17,11 @@
 .tp-date-value{display:block;box-sizing:border-box;background:#fff;border:1px solid #bdcdc6;border-radius:8px;padding:8px 6px;font-size:14px;text-align:center;white-space:nowrap}
 .tp .tp-date-pick input[type=date]{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .tp-date-pick:focus-within .tp-date-value{outline:2px solid #176c55;outline-offset:1px}
+.tp-review-error{color:#854019}
+.tp-review{display:grid;gap:10px;min-width:0}
+.tp-review .tp-card{background:#f7faf8}
+.tp .tp-review label[hidden]{display:none}
+.tp .tp-review [aria-invalid=true]{border-color:#a84722}
 </style>
 <script>
 const TeamPlans = (() => {
@@ -229,6 +234,7 @@ const TeamPlans = (() => {
     controls.onsubmit=e=>{e.preventDefault();load();};
     load();
   }
+  const reviewDrafts = new Map();
   function drawReviews(body) {
     drawReviewCard(groupCard(body, "Đánh giá KH ngày"), "day");
     drawReviewCard(groupCard(body, "Đánh giá KH tuần"), "week");
@@ -243,19 +249,82 @@ const TeamPlans = (() => {
     return section;
   }
   function drawReviewCard(body, kind) {
-    const jobs = data.jobs.filter(j=>j.loai===kind && j.hanDanhGia <= data.today).sort((a,b)=>Number(!!a.trangThai)-Number(!!b.trangThai)||a.hanDanhGia.localeCompare(b.hanDanhGia));
-    if (!jobs.length) { const p=document.createElement("p"); p.textContent="Chưa có công việc đến hạn đánh giá.";body.append(p); }
-    jobs.forEach(job=>{
-      const card=jobCard(job); body.append(card);
-      if (job.trangThai) return;
-      const form=document.createElement("form");form.className="tp";
-      form.innerHTML='<label>Kết quả<select required><option value="">Chọn kết quả</option><option>Hoàn thành</option><option>Chưa hoàn thành</option><option>Hủy kế hoạch</option></select></label><label>Ghi chú<textarea rows="2" maxlength="2000"></textarea></label><button class="m-primary" type="submit">Lưu đánh giá</button>';
-      const select=form.querySelector("select"), note=form.querySelector("textarea");
-      select.onchange=()=>{note.required=!!select.value && select.value!=="Hoàn thành";};
-      form.onsubmit=e=>{e.preventDefault();save(form,"review",{id:job.maViec,status:select.value,note:note.value});};card.append(form);
+    const jobs = data.jobs.filter(j => j.loai === kind && !j.trangThai && j.hanDanhGia <= data.today)
+      .sort((a,b) => a.hanDanhGia.localeCompare(b.hanDanhGia));
+    const summary = document.createElement("p");
+    summary.className = "tp-meta";
+    summary.textContent = jobs.length ? jobs.length + " công việc cần đánh giá" : "Không có công việc cần đánh giá.";
+    body.append(summary);
+    if (!jobs.length) return;
+
+    const form = document.createElement("form");
+    form.className = "tp-review";
+    form.noValidate = true;
+    let due;
+    const fields = jobs.map(job => {
+      if (due !== job.hanDanhGia) {
+        due = job.hanDanhGia;
+        const heading = document.createElement("h2");
+        heading.textContent = (kind === "week" ? "Tuần kết thúc " : "") + date(due);
+        form.append(heading);
+      }
+      const card = jobCard(job);
+      const controls = document.createElement("div");
+      controls.className = "tp-review";
+      controls.innerHTML = '<label>Kết quả<select required><option value="">Chọn kết quả</option><option>Hoàn thành</option><option>Chưa hoàn thành</option><option>Hủy kế hoạch</option></select></label><label hidden>Lý do<textarea rows="2" maxlength="2000"></textarea></label>';
+      const select = controls.querySelector("select"), note = controls.querySelector("textarea");
+      const reason = note.parentElement;
+      const draft = reviewDrafts.get(job.maViec);
+      if (draft) { select.value = draft.status; note.value = draft.note; }
+      const remember = () => reviewDrafts.set(job.maViec,{status:select.value,note:note.value});
+      select.onchange = () => {
+        select.removeAttribute("aria-invalid");
+        note.required = !!select.value && select.value !== "Hoàn thành";
+        reason.hidden = !note.required;
+        remember();
+        note.removeAttribute("aria-invalid");
+      };
+      note.oninput = () => { note.removeAttribute("aria-invalid"); remember(); };
+      if (draft) select.onchange();
+      card.append(controls);
+      form.append(card);
+      return {job,select,note};
     });
+    const message = document.createElement("p");
+    message.className = "tp-review-error";
+    message.setAttribute("role","alert");
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "m-primary";
+    submit.textContent = "Lưu đánh giá " + (kind === "day" ? "KH ngày" : "KH tuần");
+    form.append(message,submit);
+    body.append(form);
+    form.onsubmit = event => {
+      event.preventDefault();
+      let missing = 0, missingNotes = 0, first;
+      const items = fields.map(({job,select,note}) => {
+        const reason = note.required ? note.value.trim() : "";
+        const invalid = !select.value ? select : note.required && !reason ? note : null;
+        if (!select.value) missing++;
+        else if (invalid) missingNotes++;
+        if (invalid) {
+          invalid.setAttribute("aria-invalid","true");
+          first ||= invalid;
+        }
+        return {id:job.maViec,status:select.value,note:reason};
+      });
+      message.textContent = [
+        missing ? missing + " công việc chưa đánh giá." : "",
+        missingNotes ? missingNotes + " công việc chưa ghi lý do." : ""
+      ].filter(Boolean).join(" ");
+      if (first) {
+        first.focus();
+        return;
+      }
+      save(form,"reviewBatch",{kind,items},message);
+    };
   }
-  async function save(form, action, payload) {
+  async function save(form, action, payload, message) {
     const submit=form.querySelector("[type=submit]");
     if (submit.disabled || busy) return;
     const epoch = sessionEpoch;
@@ -264,10 +333,14 @@ const TeamPlans = (() => {
     try {
       await rpc(action,payload);
       if (epoch !== sessionEpoch) return;
+      if (action === "reviewBatch") payload.items.forEach(item => reviewDrafts.delete(item.id));
       invalidate();
       if (root.dataset.page === "teamPlans") await open(root,rpc);
     } catch(error) {
-      if (epoch === sessionEpoch && form.isConnected) status(error.message);
+      if (epoch === sessionEpoch && form.isConnected) {
+        status(message ? "" : error.message);
+        if (message) message.textContent = error.message;
+      }
     } finally {
       if (epoch === sessionEpoch) busy = false;
       submit.disabled = false;
@@ -275,7 +348,7 @@ const TeamPlans = (() => {
   }
   let sessionEpoch = 0;
   return {open,refresh,close() { generation++; },reset() {
-    generation++; sessionEpoch++; busy = false; invalidate(); tab = "today";
+    generation++; sessionEpoch++; busy = false; reviewDrafts.clear(); invalidate(); tab = "today";
   }};
 
 })();

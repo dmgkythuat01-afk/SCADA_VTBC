@@ -50,6 +50,39 @@ function teamPlansApi(token, action, payload) {
       SpreadsheetApp.flush();
       return {saved:true};
     }
+    if (action === "reviewBatch") {
+      const {kind,items} = payload;
+      if (!["day","week"].includes(kind) || !Array.isArray(items) || !items.length) {
+        throw Error("Danh sách đánh giá không hợp lệ.");
+      }
+      const eligible = new Map(jobs.filter(j => j.loai === kind && teamPlanDue_(j) <= today)
+        .map(j => [j.maViec,j]));
+      const seen = new Set();
+      const updates = [];
+      for (const item of items) {
+        const job = item && eligible.get(item.id);
+        if (!job || seen.has(item.id)) throw Error("Danh sách công việc đã thay đổi. Hãy tải lại.");
+        seen.add(item.id);
+        const status = item.status, note = String(item.note || "").trim();
+        if (!["Hoàn thành","Chưa hoàn thành","Hủy kế hoạch"].includes(status) ||
+            note.length > 2000 || (status !== "Hoàn thành" && !note)) {
+          throw Error("Hãy đánh giá đầy đủ và ghi lý do cho các việc chưa hoàn thành hoặc hủy.");
+        }
+        if (!job.trangThai) {
+          updates.push({job,status,note});
+        } else if (job.trangThai !== status || job.ghiChu !== note || job.nguoiDanhGia !== name) {
+          throw Error("Có công việc đã được đánh giá. Hãy tải lại.");
+        }
+      }
+      if (pending.some(job => job.loai === kind && !seen.has(job.maViec))) {
+        throw Error("Còn công việc chưa đánh giá. Hãy tải lại để kiểm tra danh sách.");
+      }
+      for (const {job,status,note} of updates) {
+        sheet.getRange(job.row,9,1,6).setValues([[status,teamPlanCell_(note),teamPlanCell_(job.nguoiTao),job.lucTao,teamPlanCell_(name),now]]);
+      }
+      SpreadsheetApp.flush();
+      return {saved:true};
+    }
     if (action === "review") {
       const job = jobs.find(j => j.maViec === payload.id);
       const status = payload.status, note = String(payload.note || "").trim();
