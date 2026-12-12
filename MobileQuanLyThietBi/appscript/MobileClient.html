@@ -45,7 +45,7 @@
     const M = {
       token: sessionStorage.getItem("dmgMobileWorkSession") || "",
       data: null,
-      page: $("mobileInitialRequest").value ? "detail" : "tickets",
+      page: $("mobileInitialRequest").value ? "detail" : "teamPlans",
       requestId: $("mobileInitialRequest").value,
       status: "all",
       workshop: "all",
@@ -1615,6 +1615,9 @@
           $("mobilePassword").value,
         );
         M.token = r.token;
+        if (!M.requestId) M.page = "teamPlans";
+        TeamPlans.reset();
+        $("mobileContent").textContent = "";
         M.nextSnapshot = r.snapshot
           ? { token: r.token, data: r.snapshot }
           : null;

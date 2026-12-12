@@ -8,6 +8,7 @@
   #mobileNav button[data-id="teamPlans"]{order:-1}
   #mobileNav button span{white-space:normal;text-align:center;line-height:1.15}
 }
+.tp .tp-add-task{background:#176c55;color:#fff;border:1px solid #176c55;font-weight:700}.tp .tp-add-task:hover{background:#10513f}.tp .tp-add-task:focus-visible{outline:2px solid #176c55;outline-offset:2px}
 .tp-picker{border:1px solid #bdcdc6;border-radius:8px;padding:8px 10px}.tp-picker summary{cursor:pointer}.tp-picker summary span{float:right;color:#506861}.tp-picker .tp-members{margin-top:6px}
 .tp-draft{overflow-x:auto}.tp-draft table{width:100%;border-collapse:collapse;text-align:left;font-size:.875rem}.tp-draft th,.tp-draft td{vertical-align:top;padding:7px;border-bottom:1px solid #dce7e2;overflow-wrap:anywhere}.tp-draft th{background:#edf4f1}.tp-draft td:first-child{min-width:105px}.tp-draft td:last-child{white-space:nowrap}
 </style>
@@ -107,7 +108,7 @@ const TeamPlans = (() => {
       (weekly ? '<div class="tp-dates">'+["from","to"].map((name,i)=>'<label>'+(i?"Đến ngày":"Từ ngày")+'<input type="date" required name="'+name+'" min="'+start+'" max="'+data.sunday+'" value="'+(i?data.sunday:start)+'"></label>').join("")+'</div>' : "")+
       '<details class="tp-picker"><summary>Người thực hiện <span></span></summary><div class="tp-members">'+
       data.members.map(m=>'<label><input type="checkbox" checked value="'+escape(m.id)+'">'+escape(m.name)+'</label>').join("")+
-      '</div></details><button type="submit" class="m-secondary">Thêm vào danh sách</button>';
+      '</div></details><button type="submit" class="m-primary tp-add-task">Thêm vào danh sách</button>';
     const select = card.querySelector("select"), text = card.querySelector("textarea");
     if (select) select.onchange = () => {
       const item = continued.find(j=>j.maViec===select.value);
@@ -230,6 +231,6 @@ const TeamPlans = (() => {
     catch(error) { if(form.isConnected) status(error.message || "Không lưu được."); }
     finally { submit.disabled=false; }
   }
-  return {open,close() { generation++; }};
+  return {open,close() { generation++; },reset() { generation++; tab = "today"; }};
 })();
 </script>
