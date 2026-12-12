@@ -29,7 +29,6 @@ function teamPlansApi(token, action, payload) {
       if (pending.length) throw Error("Hãy đánh giá hết các kế hoạch đã đến hạn trước khi đăng ký.");
       const weekly = payload.kind === "week";
       if (!weekly && payload.kind !== "day") throw Error("Loại kế hoạch không hợp lệ.");
-      if (weekly && weekday !== 0 && weekday !== 1) throw Error("Chỉ đăng ký kế hoạch tuần vào Chủ nhật hoặc thứ Hai.");
       const start = weekly ? monday : tomorrow, end = weekly ? sunday : tomorrow;
       if (payload.period !== start) throw Error("Kỳ đăng ký đã đổi. Vui lòng tải lại.");
       if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > 50) throw Error("Nhập từ 1 đến 50 công việc.");

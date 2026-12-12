@@ -74,11 +74,10 @@ const TeamPlans = (() => {
     if (tab === "review") return drawReviews(body);
     const weekly = tab === "week", start = weekly ? data.monday : data.tomorrow;
     const title = weekly ? data.week + " · " + date(start) + " – " + date(data.sunday) : "Ngày " + date(start);
-    body.innerHTML = '<div class="tp-card"><h2>'+escape(title)+'</h2><p class="tp-meta">'+(weekly ? "Đăng ký vào Chủ nhật hoặc thứ Hai." : "Đăng ký công việc cho ngày mai.")+'</p></div>';
+    body.innerHTML = '<div class="tp-card"><h2>'+escape(title)+'</h2>'+(weekly ? "" : "<p class=\"tp-meta\">Đăng ký công việc cho ngày mai.</p>")+'</div>';
     const existing = data.jobs.filter(j => j.loai === tab && (weekly ? j.denNgay >= start && j.denNgay <= data.sunday : j.denNgay === start));
     existing.forEach(j => body.append(jobCard(j)));
     if (data.blocked) return status("Còn "+data.blocked+" việc đã đến hạn. Mở Đánh giá để hoàn tất trước khi đăng ký.");
-    if (weekly && ![0,1].includes(data.weekday)) return;
     const draft = [];
     const form = editor(weekly, start);
     const list = document.createElement("form");
@@ -189,7 +188,7 @@ const TeamPlans = (() => {
     drawHistoryCard(body, true);
   }
   function drawHistoryCard(body, weekly) {
-    const section = groupCard(body, weekly ? "Lịch sử KH tuần" : "Lịch sử KH ngày");
+    const section = groupCard(body, weekly ? "" : "Lịch sử KH ngày");
     const controls = document.createElement("form"); controls.className="tp";
     const current = monday(data.today);
     const options=[];
