@@ -11,6 +11,11 @@
 .tp .tp-add-task{background:#176c55;color:#fff;border:1px solid #176c55;font-weight:700}.tp .tp-add-task:hover{background:#10513f}.tp .tp-add-task:focus-visible{outline:2px solid #176c55;outline-offset:2px}
 .tp-picker{border:1px solid #bdcdc6;border-radius:8px;padding:8px 10px}.tp-picker summary{cursor:pointer}.tp-picker summary span{float:right;color:#506861}.tp-picker .tp-members{margin-top:6px}
 .tp-draft{overflow-x:auto}.tp-draft table{width:100%;border-collapse:collapse;text-align:left;font-size:.875rem}.tp-draft th,.tp-draft td{vertical-align:top;padding:7px;border-bottom:1px solid #dce7e2;overflow-wrap:anywhere}.tp-draft th{background:#edf4f1}.tp-draft td:first-child{min-width:105px}.tp-draft td:last-child{white-space:nowrap}
+.tp .tp-history-dates{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tp-history-dates label{min-width:0;font-size:.78rem}
+.tp .tp-history-dates input[type=date]{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;font-size:.82rem;padding:7px 5px}
+.tp-history-dates input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+@media(max-width:380px){.tp .tp-history-dates{grid-template-columns:minmax(0,1fr)}}
 </style>
 <script>
 const TeamPlans = (() => {
@@ -187,7 +192,7 @@ const TeamPlans = (() => {
       for (let day=current;day>=minimum;day=shift(day,-7))
         options.push('<option value="'+day+'">'+weekLabel(day)+'</option>');
     }
-    controls.innerHTML='<div class="tp-dates">'+
+    controls.innerHTML='<div class="tp-dates'+(weekly?"":" tp-history-dates")+'">'+
       ["from","to"].map((name,i)=>'<label>'+(i?"Đến ":"Từ ")+(weekly?"tuần":"ngày")+
       (weekly?'<select name="'+name+'">'+options.join("")+'</select>':'<input required type="date" name="'+name+'" max="'+data.today+'">')+'</label>').join("")+
       '</div><button class="m-primary" type="submit">Lọc lịch sử</button>';
