@@ -22,6 +22,8 @@
 .tp-review .tp-card{background:#f7faf8}
 .tp .tp-review label[hidden]{display:none}
 .tp .tp-review [aria-invalid=true]{border-color:#a84722}
+.tp-history-success{color:#176c40}
+.tp-history-incomplete{color:#a32626}
 </style>
 <script>
 const TeamPlans = (() => {
@@ -153,11 +155,15 @@ const TeamPlans = (() => {
     bindDateInputs(card);
     return card;
   }
-  function jobCard(job) {
+  function jobCard(job, history = false) {
     const card = document.createElement("article"); card.className = "tp-card";
     let names = []; try { names = JSON.parse(job.nguoiThucHien).map(m=>m.name); } catch (_) {}
+    const state = job.trangThai || "Chưa đánh giá";
+    const color = history && (state === "Hoàn thành" ? "tp-history-success" :
+      ["Chưa hoàn thành","Hủy kế hoạch"].includes(state) ? "tp-history-incomplete" : "");
+    const statusText = color ? '<strong class="'+color+'">'+escape(state)+'</strong>' : escape(state);
     card.innerHTML = '<h2 class="tp-job">'+escape(job.noiDung)+'</h2><p class="tp-meta">'+escape(names.join(", "))+'</p>'+
-      '<p class="tp-meta">'+date(job.tuNgay)+(job.tuNgay===job.denNgay?"":" – "+date(job.denNgay))+' · '+escape(job.trangThai || "Chưa đánh giá")+'</p>'+
+      '<p class="tp-meta">'+date(job.tuNgay)+(job.tuNgay===job.denNgay?"":" – "+date(job.denNgay))+' · '+statusText+'</p>'+
       (job.ghiChu ? '<p class="tp-job">'+escape(job.ghiChu)+'</p>' : '');
     return card;
   }
@@ -171,8 +177,8 @@ const TeamPlans = (() => {
       showJobs(body, today.filter(j => j.loai === kind));
     }
   }
-  function showJobs(body, jobs) {
-    if (jobs.length) { jobs.forEach(job => body.append(jobCard(job))); return; }
+  function showJobs(body, jobs, history = false) {
+    if (jobs.length) { jobs.forEach(job => body.append(jobCard(job,history))); return; }
     const empty = document.createElement("p"); empty.textContent = "Không có công việc."; body.append(empty);
   }
   function shift(day,n) {
@@ -216,7 +222,9 @@ const TeamPlans = (() => {
     controls.innerHTML='<div class="tp-dates'+(weekly?"":" tp-date-range")+'">'+
       ["from","to"].map((name,i)=>'<label>'+(i?"Đến ":"Từ ")+(weekly?"tuần":"ngày")+
       (weekly?'<select name="'+name+'">'+options.join("")+'</select>':dateInput(name,"",data.today))+'</label>').join("")+
-      '</div><button class="m-primary" type="submit">Lọc lịch sử</button>';
+      '</div><label>Trạng thái<select name="state"><option value="all">Tất cả</option>'+
+      ["Hoàn thành","Chưa hoàn thành","Hủy kế hoạch","Chưa đánh giá"].map(state=>'<option>'+state+'</option>').join("")+
+      '</select></label><button class="m-primary" type="submit">Lọc lịch sử</button>';
     controls.elements.from.value=weekly?shift(current,-7):shift(data.today,-2);
     controls.elements.to.value=weekly?current:data.today;
     bindDateInputs(controls);
@@ -226,21 +234,28 @@ const TeamPlans = (() => {
     async function load() {
       const sequence=++latest;
       const from=controls.elements.from.value,to=controls.elements.to.value;
+      const state=controls.elements.state.value;
       result.textContent="Đang tải lịch sử…";
       try {
         const groups=await read("history",{kind:weekly?"week":"day",from,to});
         if (!result.isConnected || sequence!==latest) return;
         result.textContent="";
-        if (!groups.length) return showJobs(result,[]);
+        let found=false;
         for(const group of groups) {
+          const jobs = state === "all" ? group.jobs :
+            group.jobs.filter(job => (job.trangThai || "Chưa đánh giá") === state);
+          if (!jobs.length) continue;
+          found=true;
           const title=document.createElement("h2");
           title.textContent=weekly?weekLabel(group.start):date(group.start);
           result.append(title);
-          showJobs(result,group.jobs);
+          showJobs(result,jobs,true);
         }
+        if (!found) showJobs(result,[]);
       } catch(error) { if(result.isConnected && sequence===latest) result.textContent=error.message; }
     }
     controls.onsubmit=e=>{e.preventDefault();load();};
+    controls.elements.state.onchange=()=>{ if (controls.reportValidity()) load(); };
     load();
   }
   const reviewDrafts = new Map();
