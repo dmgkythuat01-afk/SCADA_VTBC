@@ -1,5 +1,7 @@
 <style>
-.tp{display:grid;gap:12px;min-width:0;padding-bottom:16px}.tp h1,.tp h2,.tp p{margin:0}.tp h1{font-size:1.45rem}.tp h2{font-size:1rem}.tp-bar{display:flex;gap:8px;overflow-x:auto;padding:3px 1px 7px}.tp-bar button{flex:none;white-space:nowrap;background:#edf4f1;color:#163e34;border:0;border-radius:12px;padding:10px 14px}.tp-bar button[aria-pressed=true]{background:#176c55;color:white}.tp-card{background:white;border:1px solid #dce7e2;border-radius:16px;padding:14px;display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}.tp label{display:grid;gap:5px}.tp textarea,.tp select,.tp input[type=date]{width:100%;min-width:0;padding:9px;border:1px solid #bdcdc6;border-radius:8px;font:inherit}.tp-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.tp-members{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px}.tp-members label{display:flex;align-items:center;gap:6px;background:#f3f7f5;padding:7px;border-radius:8px}.tp-status{color:#854019;overflow-wrap:anywhere}.tp-meta{color:#506861;font-size:.86rem}.tp-actions{display:flex;flex-wrap:wrap;gap:8px}.tp button{min-height:42px;cursor:pointer}.tp button:disabled{opacity:.55}.tp-job{white-space:pre-wrap}
+.tp{display:grid;gap:12px;min-width:0;padding-bottom:16px}.tp h1,.tp h2,.tp p{margin:0}.tp h1{font-size:1.45rem}.tp h2{font-size:1rem}.tp-bar{display:flex;gap:8px;overflow-x:auto;padding:3px 1px 7px}.tp-bar button{flex:none;white-space:nowrap;background:#edf4f1;color:#163e34;border:0;border-radius:12px;padding:10px 14px}.tp-bar button[aria-pressed=true]{background:#176c55;color:white}.tp-card{background:white;border:1px solid #dce7e2;border-radius:16px;padding:14px;display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}.tp label{display:grid;gap:5px}.tp textarea,.tp select,.tp input[type=date]{width:100%;min-width:0;padding:9px;border:1px solid #bdcdc6;border-radius:8px;font:inherit}.tp-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.tp-members{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}.tp-members label{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:.875rem;min-height:26px}.tp-status{color:#854019;overflow-wrap:anywhere}.tp-meta{color:#506861;font-size:.86rem}.tp-actions{display:flex;flex-wrap:wrap;gap:8px}.tp button{min-height:42px;cursor:pointer}.tp button:disabled{opacity:.55}.tp-job{white-space:pre-wrap}
+.tp-members input[type=checkbox]{width:15px;height:15px;min-height:0;margin:0;flex:none}
+.tp-group > .tp-card,.tp-group .tp-job-list > .tp-card{background:#f7faf8;border-radius:10px;padding:10px}
 @media(max-width:1023px){
   #mobileNav{justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain}
   #mobileNav button{flex:1 0 62px}
@@ -9,7 +11,7 @@
 </style>
 <script>
 const TeamPlans = (() => {
-  let tab = "today", historyKind = "day", review = "day", root, data, rpc, requestId, generation = 0;
+  let tab = "today", root, data, rpc, requestId, generation = 0;
   const escape = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[ch]);
   const date = value => String(value || "").split("-").reverse().join("/");
   const button = (kind, label, selected) => '<button type="button" data-tab="'+kind+'" aria-pressed="'+selected+'">'+label+'</button>';
@@ -107,23 +109,27 @@ const TeamPlans = (() => {
     return "Tuần "+week+"/"+year+" · "+date(start)+" – "+date(shift(start,6));
   }
   function drawHistory(body) {
-    const controls = document.createElement("form"); controls.className="tp-card";
-    const weekly = historyKind==="week", current = monday(data.today);
+    drawHistoryCard(body, false);
+    drawHistoryCard(body, true);
+  }
+  function drawHistoryCard(body, weekly) {
+    const section = groupCard(body, weekly ? "Lịch sử KH tuần" : "Lịch sử KH ngày");
+    const controls = document.createElement("form"); controls.className="tp";
+    const current = monday(data.today);
     const options=[];
     if (weekly) {
       const minimum = monday(data.historyStart < shift(current,-7) ? data.historyStart : shift(current,-7));
       for (let day=current;day>=minimum;day=shift(day,-7))
         options.push('<option value="'+day+'">'+weekLabel(day)+'</option>');
     }
-    controls.innerHTML='<div class="tp-bar">'+button("day","KH ngày",!weekly)+button("week","KH tuần",weekly)+'</div><div class="tp-dates">'+
+    controls.innerHTML='<div class="tp-dates">'+
       ["from","to"].map((name,i)=>'<label>'+(i?"Đến ":"Từ ")+(weekly?"tuần":"ngày")+
       (weekly?'<select name="'+name+'">'+options.join("")+'</select>':'<input required type="date" name="'+name+'" max="'+data.today+'">')+'</label>').join("")+
       '</div><button class="m-primary" type="submit">Lọc lịch sử</button>';
-    controls.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{historyKind=b.dataset.tab;draw();});
     controls.elements.from.value=weekly?shift(current,-7):shift(data.today,-2);
     controls.elements.to.value=weekly?current:data.today;
-    const result=document.createElement("div");result.className="tp";
-    body.append(controls,result);
+    const result=document.createElement("div");result.className="tp tp-job-list";
+    section.append(controls,result);
     let latest=0;
     async function load() {
       const sequence=++latest;
@@ -146,10 +152,20 @@ const TeamPlans = (() => {
     load();
   }
   function drawReviews(body) {
-    const bar = document.createElement("div"); bar.className = "tp-bar";
-    bar.innerHTML = button("day","Đánh giá KH ngày",review==="day")+button("week","Đánh giá KH tuần",review==="week");
-    bar.querySelectorAll("button").forEach(b=>b.onclick=()=>{review=b.dataset.tab;draw();}); body.append(bar);
-    const jobs = data.jobs.filter(j=>j.loai===review && j.hanDanhGia <= data.today).sort((a,b)=>Number(!!a.trangThai)-Number(!!b.trangThai)||a.hanDanhGia.localeCompare(b.hanDanhGia));
+    drawReviewCard(groupCard(body, "Đánh giá KH ngày"), "day");
+    drawReviewCard(groupCard(body, "Đánh giá KH tuần"), "week");
+  }
+  function groupCard(body, label) {
+    const section = document.createElement("section");
+    section.className = "tp-card tp-group";
+    const heading = document.createElement("h2");
+    heading.textContent = label;
+    section.append(heading);
+    body.append(section);
+    return section;
+  }
+  function drawReviewCard(body, kind) {
+    const jobs = data.jobs.filter(j=>j.loai===kind && j.hanDanhGia <= data.today).sort((a,b)=>Number(!!a.trangThai)-Number(!!b.trangThai)||a.hanDanhGia.localeCompare(b.hanDanhGia));
     if (!jobs.length) { const p=document.createElement("p"); p.textContent="Chưa có công việc đến hạn đánh giá.";body.append(p); }
     jobs.forEach(job=>{
       const card=jobCard(job); body.append(card);
