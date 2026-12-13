@@ -19,6 +19,10 @@
 .plan-done{color:#17643b}.plan-missed,.plan-canceled{color:#a32626}.plan-pending{color:#7a5015}
 .plan-progress{height:7px;background:#e9eeec;border-radius:20px;overflow:hidden;margin-top:5px;min-width:75px}
 .plan-progress span{display:block;height:100%;background:#24825d}
+.plan-date{position:relative;display:block;min-width:0}
+.plan-date-value{display:block;border:1px solid #ccd9d5;border-radius:8px;padding:9px 10px;background:#fff;font-size:14px;font-weight:500;white-space:nowrap}
+.plan-filter .plan-date input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.plan-date:focus-within .plan-date-value{outline:2px solid #17643b;outline-offset:1px}
 </style>
 <script>
 const AdminTeamPlans = (() => {
@@ -98,6 +102,10 @@ const AdminTeamPlans = (() => {
         audit(job.nguoiTao,job.lucTao),audit(job.nguoiDanhGia,job.lucDanhGia)
       ])) : '<p>Không có công việc phù hợp với bộ lọc.</p>');
   }
+  function dateField(label,name) {
+    return '<label>'+label+'<span class="plan-date"><span class="plan-date-value" aria-hidden="true"></span>'+
+      '<input name="'+name+'" type="date" required></span></label>';
+  }
   function open(view, request, onError) {
     mode = view;
     nav.querySelectorAll("button").forEach(button => {
@@ -115,8 +123,8 @@ const AdminTeamPlans = (() => {
     const presetFilter = view === "day"
       ? '<label>Chọn nhanh<select name="preset"><option value="">Hôm nay và ngày mai</option><option value="today">Hôm nay</option><option value="tomorrow">Ngày mai</option><option value="custom">Khoảng tùy chọn</option></select></label>'
       : view === "week" ? '<label>Tuần<select name="preset"></select></label>' : "";
-    panel.innerHTML = '<form class="plan-box plan-filter">'+presetFilter+'<label>Từ ngày<input name="from" type="date" required></label>'+
-      '<label>Đến ngày<input name="to" type="date" required></label>'+
+    panel.innerHTML = '<form class="plan-box plan-filter">'+presetFilter+
+      dateField("Từ ngày","from")+dateField("Đến ngày","to")+
       '<label>Phòng sản xuất<select name="department"></select></label>'+
       '<label>Trạng thái<select name="state"><option value="">Tất cả trạng thái</option>'+
       states.map(label=>'<option>'+label+'</option>').join("")+'</select></label>'+
@@ -140,6 +148,16 @@ const AdminTeamPlans = (() => {
     }
     fields.from.value = view === "week" ? monday : view === "overview" ? last.slice(0,8)+"01" : last;
     fields.to.value = view === "week" ? shift(monday,6) : view === "day" ? tomorrow : last;
+    const updateDates = () => {
+      for (const input of [fields.from,fields.to]) {
+        input.previousElementSibling.textContent = input.value ? date(input.value) : "dd/mm/yyyy";
+      }
+    };
+    updateDates();
+    for (const input of [fields.from,fields.to]) {
+      input.addEventListener("input",updateDates);
+      input.addEventListener("change",updateDates);
+    }
     let loaded = [], loadedRange = "";
     function departments(values) {
       const selected = fields.department.value;
@@ -200,6 +218,7 @@ const AdminTeamPlans = (() => {
           fields.from.value = preset.value === "tomorrow" ? tomorrow : last;
           fields.to.value = preset.value === "today" ? last : tomorrow;
         }
+        updateDates();
         load();
       };
     }
