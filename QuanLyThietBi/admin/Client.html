@@ -99,6 +99,7 @@
       $("pageError").hidden = false;
     }
     function showLogin() {
+      AdminTeamPlans.clearCache();
       AdminTeamPlans.close();
       S.token = "";
       S.data = null;

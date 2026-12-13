@@ -41,6 +41,19 @@ const AdminTeamPlans = (() => {
     columns.map(label=>'<th scope="col">'+label+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+
     row.map(cell=>'<td>'+cell+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
   let mode = "", sequence = 0, reload;
+  const cache = new Map();
+  function clearCache() { cache.clear(); }
+  window.addEventListener("pagehide",clearCache);
+  function readReport(request,filters,force) {
+    const key = JSON.stringify(filters);
+    if (!force && cache.has(key)) return cache.get(key);
+    const pending = request(filters).catch(error => {
+      if (cache.get(key) === pending) cache.delete(key);
+      throw error;
+    });
+    cache.set(key,pending);
+    return pending;
+  }
   function close() {
     mode = "";
     sequence++;
@@ -99,7 +112,10 @@ const AdminTeamPlans = (() => {
     byId("pageTitle").textContent = byId("breadcrumbLabel").textContent = views[view];
     byId("pageDescription").textContent = "Theo dõi kết quả công việc theo phòng sản xuất và nhóm.";
     panel.hidden = false;
-    panel.innerHTML = '<form class="plan-box plan-filter"><label>Từ ngày<input name="from" type="date" required></label>'+
+    const presetFilter = view === "day"
+      ? '<label>Chọn nhanh<select name="preset"><option value="">Hôm nay và ngày mai</option><option value="today">Hôm nay</option><option value="tomorrow">Ngày mai</option><option value="custom">Khoảng tùy chọn</option></select></label>'
+      : view === "week" ? '<label>Tuần<select name="preset"></select></label>' : "";
+    panel.innerHTML = '<form class="plan-box plan-filter">'+presetFilter+'<label>Từ ngày<input name="from" type="date" required></label>'+
       '<label>Đến ngày<input name="to" type="date" required></label>'+
       '<label>Phòng sản xuất<select name="department"></select></label>'+
       '<label>Trạng thái<select name="state"><option value="">Tất cả trạng thái</option>'+
@@ -112,8 +128,18 @@ const AdminTeamPlans = (() => {
     const summary = panel.querySelector("[data-summary]"), details = panel.querySelector("[data-jobs]");
     const last = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const monday = shift(last,-((new Date(last).getUTCDay()+6)%7));
-    fields.from.value = view === "week" ? shift(monday,-7) : shift(last,view === "overview" ? -13 : -6);
-    fields.to.value = view === "week" ? shift(monday,6) : last;
+    const tomorrow = shift(last,1);
+    const preset = fields.preset;
+    if (view === "week") {
+      for (let offset = 0; offset >= -12; offset--) {
+        const start = shift(monday,offset*7);
+        preset.add(new Option(week(start)+(offset === 0 ? " (hiện tại)" : "")+
+          " · "+date(start)+" – "+date(shift(start,6)),start));
+      }
+      preset.add(new Option("Khoảng tùy chọn","custom"));
+    }
+    fields.from.value = view === "week" ? monday : view === "overview" ? last.slice(0,8)+"01" : last;
+    fields.to.value = view === "week" ? shift(monday,6) : view === "day" ? tomorrow : last;
     let loaded = [], loadedRange = "";
     function departments(values) {
       const selected = fields.department.value;
@@ -146,7 +172,11 @@ const AdminTeamPlans = (() => {
       if (!force && loadedRange === range) { feedback.hidden = true; render(); return; }
       feedback.textContent = "Đang tải kế hoạch…";
       try {
-        const jobs = await request({mode:view,from,to});
+        const sharedDayRange = view === "day" && from >= last && to <= tomorrow;
+        const rows = await readReport(request,{
+          mode:view,from:sharedDayRange ? last : from,to:sharedDayRange ? tomorrow : to
+        },force);
+        const jobs = sharedDayRange ? rows.filter(job => job.period >= from && job.period <= to) : rows;
         if (id !== sequence) return;
         loaded = jobs;
         loadedRange = range;
@@ -159,11 +189,25 @@ const AdminTeamPlans = (() => {
         onError(error);
       }
     }
+    if (preset) {
+      fields.from.onchange = fields.to.onchange = () => { preset.value = "custom"; };
+      preset.onchange = () => {
+        if (preset.value === "custom") { fields.from.focus(); return; }
+        if (view === "week") {
+          fields.from.value = preset.value;
+          fields.to.value = shift(preset.value,6);
+        } else {
+          fields.from.value = preset.value === "tomorrow" ? tomorrow : last;
+          fields.to.value = preset.value === "today" ? last : tomorrow;
+        }
+        load();
+      };
+    }
     fields.department.onchange = fields.state.onchange = render;
     form.onsubmit = event => { event.preventDefault(); load(); };
     reload = () => load(true);
     load();
   }
-  return {open,close,active:()=>!!mode,reload:()=>reload()};
+  return {open,close,clearCache,active:()=>!!mode,reload:()=>reload()};
 })();
 </script>
