@@ -100,7 +100,6 @@ const AdminDailyPlanPrint = (() => {
         '</td><td></td><td>'+
         (job.trangThai === "Hủy kế hoạch" ? '<strong class="daily-no">Hủy kế hoạch</strong>'+when(job) :
           !job.trangThai ? '<small>Chưa đánh giá</small>' : "")+
-        (reviewer(job)?'<small>Đánh giá · '+reviewer(job)+'</small>':"")+
         (job.ghiChu?'<small>'+esc(job.ghiChu)+'</small>':"")+field("note:"+job.maViec,"Ghi chú công việc")+'</td></tr>';
     }).join("");
     numbers.clear();
