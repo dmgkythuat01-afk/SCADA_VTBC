@@ -118,7 +118,7 @@ const AdminDailyPlanPrint = (() => {
       '<h2 class="daily-info">1. THÔNG TIN CHUNG:</h2><div class="daily-meta"><div>Bộ phận áp dụng: Cơ khí kỹ thuật</div>'+
       '<div>Số kế hoạch: '+plan+'</div><div>Ngày lập: '+(created?date(localDate(new Date(created))):"")+
       '</div><div>Tài liệu liên quan: '+weekly+'</div></div>'+
-      '<h2>2. KẾ HOẠCH:</h2><table><colgroup><col style="width:7%"><col style="width:4%"><col style="width:27%"><col style="width:8%"><col style="width:7%"><col style="width:8%"><col style="width:7%"><col style="width:7%"><col style="width:25%"></colgroup>'+
+      '<h2>2. KẾ HOẠCH:</h2><table><colgroup><col style="width:7%"><col style="width:4%"><col style="width:23%"><col style="width:8%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:7%"><col style="width:25%"></colgroup>'+
       '<thead><tr><th rowspan="2">Nhóm</th><th rowspan="2">STT</th><th rowspan="2">Công việc</th><th rowspan="2">Nhân sự</th><th rowspan="2">Xác nhận</th><th colspan="3">Kết quả</th><th rowspan="2">Ghi chú</th></tr>'+
       '<tr><th>Hoàn thành</th><th>Chưa hoàn thành</th><th>QC xác nhận</th></tr></thead><tbody>'+
       (rows || '<tr><td colspan="9">Không có công việc trong kế hoạch.</td></tr>')+'</tbody></table>'+
