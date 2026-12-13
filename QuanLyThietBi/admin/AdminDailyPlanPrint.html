@@ -70,7 +70,7 @@ const AdminDailyPlanPrint = (() => {
       const value = esc(edits.get(key) || "");
       return printedAt ? value : '<textarea rows="2" maxlength="1500" data-edit="'+esc(key)+'" aria-label="'+label+'">'+value+'</textarea>';
     };
-    const group = job => esc(job.department)+(job.leader?'<small>'+esc(job.leader)+'</small>':"");
+    const group = job => esc(job.department);
     const when = job => job.lucDanhGia ? '<small>'+stamp(job.lucDanhGia)+'</small>' : "";
     const reviewer = job => esc(job.reviewerName || job.nguoiDanhGia || "");
     const tick = (job,done) => job.trangThai === (done ? "Hoàn thành" : "Chưa hoàn thành")
