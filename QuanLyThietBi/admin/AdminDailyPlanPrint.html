@@ -70,11 +70,11 @@ const AdminDailyPlanPrint = (() => {
       const value = esc(edits.get(key) || "");
       return printedAt ? value : '<textarea rows="2" maxlength="1500" data-edit="'+esc(key)+'" aria-label="'+label+'">'+value+'</textarea>';
     };
-    const group = job => esc(job.department);
+    const group = job => esc(job.department.toLocaleUpperCase("vi-VN"));
     const when = job => job.lucDanhGia ? '<small>'+stamp(job.lucDanhGia)+'</small>' : "";
     const reviewer = job => esc(job.reviewerName || job.nguoiDanhGia || "");
     const tick = (job,done) => job.trangThai === (done ? "Hoàn thành" : "Chưa hoàn thành")
-      ? '<strong class="'+(done?"daily-check":"daily-no")+'">✓</strong>'+when(job) : "";
+      ? (done && reviewer(job) ? '<small>'+reviewer(job)+'</small>' : "")+'<strong class="'+(done?"daily-check":"daily-no")+'">✓</strong>'+when(job) : "";
     const task = job => esc(job.noiDung);
     const groupKey = job => JSON.stringify([job.department,job.leader]);
     function groupCell(list, index) {
