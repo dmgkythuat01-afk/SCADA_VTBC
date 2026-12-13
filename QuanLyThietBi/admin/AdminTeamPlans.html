@@ -21,7 +21,10 @@
 .plan-progress span{display:block;height:100%;background:#24825d}
 .plan-date{position:relative;display:block;min-width:0}
 .plan-date-value{display:block;border:1px solid #ccd9d5;border-radius:8px;padding:9px 10px;background:#fff;font-size:14px;font-weight:500;white-space:nowrap}
-.plan-filter .plan-date input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#planReport .plan-date input[type=date]{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+#planReport .plan-date input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.plan-date-value{padding-right:34px}
+.plan-date::after{content:"";position:absolute;right:11px;top:50%;transform:translateY(-50%);width:12px;height:11px;border:1px solid #526963;border-top-width:3px;border-radius:2px;pointer-events:none}
 .plan-date:focus-within .plan-date-value{outline:2px solid #17643b;outline-offset:1px}
 </style>
 <script>

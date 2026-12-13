@@ -133,7 +133,7 @@ const AdminDailyPlanPrint = (() => {
   }
   function mount(container,{defaultDay,admin,dateField}) {
     container.innerHTML = '<h2>Phiếu in kế hoạch ngày</h2><div class="daily-controls">'+
-      dateField("Ngày in kế hoạch","printDay")+
+      dateField("Ngày kế hoạch","printDay")+
       '<button type="button" class="primary">In / Xuất PDF</button></div>'+
       '<p class="plan-small">Phiếu lấy toàn bộ công việc của ngày và phòng đang chọn. Ghi chú nhập tại đây dùng cho bản in.</p>'+
       '<p class="plan-small" role="alert"></p><div class="daily-preview"></div>';
@@ -151,7 +151,6 @@ const AdminDailyPlanPrint = (() => {
       edits = drafts.get(key);
       preview.innerHTML = paper(input.value,jobs.filter(job=>job.period===input.value),admin,edits);
     }
-    input.addEventListener("input",render);
     input.addEventListener("change",render);
     preview.addEventListener("input",event=>{
       if (event.target.dataset.edit) edits.set(event.target.dataset.edit,event.target.value);
