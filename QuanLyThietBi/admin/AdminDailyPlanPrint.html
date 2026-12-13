@@ -74,7 +74,7 @@ const AdminDailyPlanPrint = (() => {
     const when = job => job.lucDanhGia ? '<small>'+stamp(job.lucDanhGia)+'</small>' : "";
     const reviewer = job => esc(job.reviewerName || job.nguoiDanhGia || "");
     const tick = (job,done) => job.trangThai === (done ? "Hoàn thành" : "Chưa hoàn thành")
-      ? (done && reviewer(job) ? '<small>'+reviewer(job)+'</small>' : "")+'<strong class="'+(done?"daily-check":"daily-no")+'">✓</strong>'+when(job) : "";
+      ? (reviewer(job) ? '<small>'+reviewer(job)+'</small>' : "")+'<strong class="'+(done?"daily-check":"daily-no")+'">✓</strong>'+when(job) : "";
     const task = job => esc(job.noiDung);
     const groupKey = job => JSON.stringify([job.department,job.leader]);
     function groupCell(list, index) {
