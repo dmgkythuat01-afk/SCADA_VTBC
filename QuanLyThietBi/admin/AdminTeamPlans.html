@@ -1,0 +1,169 @@
+<style>
+#planReport{display:grid;gap:16px;min-width:0}
+#planReport[hidden],#planReport [hidden]{display:none}
+.plan-box{border:1px solid #dce6e2;border-radius:16px;background:#fff;padding:16px;min-width:0}
+.plan-box h2{margin:0 0 10px;font-size:1.05rem}
+.plan-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));align-items:end;gap:12px}
+.plan-filter label{display:grid;gap:6px;font-size:.84rem;font-weight:600}
+.plan-filter input,.plan-filter select{box-sizing:border-box;width:100%;min-width:0}
+.plan-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.plan-kpi{display:grid;gap:4px;border:1px solid #dce6e2;background:#fff;border-radius:14px;padding:12px;color:#344943}
+.plan-kpi strong{font-size:1.45rem}
+.plan-scroll{overflow:auto;max-height:65vh}
+.plan-scroll table{border-collapse:collapse;width:100%;min-width:680px}
+.plan-scroll th,.plan-scroll td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid #e6eeeb}
+.plan-scroll th{position:sticky;top:0;background:#f1f6f4;z-index:1}
+.plan-scroll td{white-space:normal;overflow-wrap:anywhere}
+.plan-small{display:block;color:#526963;font-size:.8rem;margin-top:4px}
+.plan-state{font-weight:750;white-space:nowrap}
+.plan-done{color:#17643b}.plan-missed,.plan-canceled{color:#a32626}.plan-pending{color:#7a5015}
+.plan-progress{height:7px;background:#e9eeec;border-radius:20px;overflow:hidden;margin-top:5px;min-width:75px}
+.plan-progress span{display:block;height:100%;background:#24825d}
+</style>
+<script>
+const AdminTeamPlans = (() => {
+  const byId = id => document.getElementById(id);
+  const panel = byId("planReport"), nav = byId("planNav");
+  const views = {overview:"Tổng quan tiến độ",day:"Kế hoạch ngày",week:"Kế hoạch tuần"};
+  const states = ["Hoàn thành","Chưa hoàn thành","Hủy kế hoạch","Chưa đánh giá"];
+  const tones = ["done","missed","canceled","pending"];
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const shift = (day,offset) => new Date(Date.parse(day)+offset*86400000).toISOString().slice(0,10);
+  const date = day => day.split("-").reverse().join("/");
+  function week(day) {
+    const thursday = shift(day,3), year = thursday.slice(0,4);
+    const number = 1+Math.floor((Date.parse(thursday)-Date.parse(year+"-01-01"))/604800000);
+    return "Tuần "+number+"/"+year;
+  }
+  const state = job => job.trangThai || states[3];
+  const counts = jobs => states.map(label => jobs.filter(job => state(job) === label).length);
+  const table = (columns,rows) => '<div class="plan-scroll" tabindex="0"><table><thead><tr>'+
+    columns.map(label=>'<th scope="col">'+label+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+
+    row.map(cell=>'<td>'+cell+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+  let mode = "", sequence = 0, reload;
+  function close() {
+    mode = "";
+    sequence++;
+    panel.hidden = true;
+    panel.replaceChildren();
+    nav.querySelectorAll("button").forEach(button => {
+      button.classList.remove("active");
+      button.removeAttribute("aria-current");
+    });
+    byId("dataEntryPanel").hidden = false;
+    byId("menuGroupLabel").textContent = "Nhập dữ liệu";
+  }
+  function renderGroups(summary, jobs) {
+    const groups = new Map();
+    for (const job of jobs) {
+      const key = JSON.stringify([job.department,job.leader]);
+      if (!groups.has(key)) groups.set(key,[]);
+      groups.get(key).push(job);
+    }
+    const rows = [...groups.values()].map(list => {
+      const {department,leader} = list[0], totals = counts(list);
+      const rate = Math.round(100*totals[0]/list.length);
+      return [esc(department)+(leader?'<span class="plan-small">Trưởng nhóm · '+esc(leader)+'</span>':""),list.length,...totals,
+        rate+'%<div class="plan-progress" aria-hidden="true"><span style="width:'+rate+'%"></span></div>'];
+    });
+    summary.innerHTML = '<h2>Tiến độ theo nhóm</h2><p class="plan-small">Tỷ lệ hoàn thành tính trên tổng công việc của nhóm. Bộ lọc trạng thái áp dụng cho bảng chi tiết.</p>'+
+      (rows.length ? table(["Phòng sản xuất / Nhóm","Tổng",...states,"Tỷ lệ hoàn thành"],rows) : '<p>Chưa có kế hoạch trong khoảng đã chọn.</p>');
+  }
+  function audit(name,time) {
+    const instant = Date.parse(time);
+    const stamp = Number.isFinite(instant) ? new Date(instant).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}) : time;
+    return esc(name || "—")+(stamp?'<span class="plan-small">'+esc(stamp)+'</span>':"");
+  }
+  function renderJobs(details,jobs) {
+    details.innerHTML = '<h2>Chi tiết công việc <span class="plan-small">'+jobs.length+' việc</span></h2>'+
+      (jobs.length ? table(["Kỳ kế hoạch","Phòng / Nhóm","Công việc","Người thực hiện","Kết quả","Người tạo","Người đánh giá"],jobs.map(job=>[
+        job.loai === "week" ? week(job.period)+'<span class="plan-small">'+date(job.period)+' – '+date(shift(job.period,6))+'</span>' : date(job.period),
+        esc(job.department)+(job.leader?'<span class="plan-small">'+esc(job.leader)+'</span>':""),
+        esc(job.noiDung)+(job.extra?'<span class="plan-small">KH phát sinh</span>':"")+(job.tuNgay!==job.denNgay?'<span class="plan-small">'+date(job.tuNgay)+' – '+date(job.denNgay)+'</span>':""),
+        esc(job.people.join(", ")), '<span class="plan-state plan-'+(tones[states.indexOf(state(job))] || "pending")+'">'+esc(state(job))+'</span>'+
+          (job.ghiChu?'<span class="plan-small">'+esc(job.ghiChu)+'</span>':""),
+        audit(job.nguoiTao,job.lucTao),audit(job.nguoiDanhGia,job.lucDanhGia)
+      ])) : '<p>Không có công việc phù hợp với bộ lọc.</p>');
+  }
+  function open(view, request, onError) {
+    mode = view;
+    nav.querySelectorAll("button").forEach(button => {
+      const active = button.dataset.plan === view;
+      button.classList.toggle("active",active);
+      if (active) button.setAttribute("aria-current","page");
+      else button.removeAttribute("aria-current");
+    });
+    byId("dataEntryPanel").hidden = true;
+    byId("pageError").hidden = true;
+    byId("menuGroupLabel").textContent = "Quản lý kế hoạch";
+    byId("pageTitle").textContent = byId("breadcrumbLabel").textContent = views[view];
+    byId("pageDescription").textContent = "Theo dõi kết quả công việc theo phòng sản xuất và nhóm.";
+    panel.hidden = false;
+    panel.innerHTML = '<form class="plan-box plan-filter"><label>Từ ngày<input name="from" type="date" required></label>'+
+      '<label>Đến ngày<input name="to" type="date" required></label>'+
+      '<label>Phòng sản xuất<select name="department"></select></label>'+
+      '<label>Trạng thái<select name="state"><option value="">Tất cả trạng thái</option>'+
+      states.map(label=>'<option>'+label+'</option>').join("")+'</select></label>'+
+      '<button type="submit" class="primary">Áp dụng</button></form>'+
+      '<p class="plan-small" role="status" hidden></p><div class="plan-kpis"></div>'+
+      '<section class="plan-box" data-summary hidden></section><section class="plan-box" data-jobs hidden></section>';
+    const form = panel.querySelector("form"), fields = form.elements;
+    const feedback = panel.querySelector('[role="status"]');
+    const summary = panel.querySelector("[data-summary]"), details = panel.querySelector("[data-jobs]");
+    const last = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+    const monday = shift(last,-((new Date(last).getUTCDay()+6)%7));
+    fields.from.value = view === "week" ? shift(monday,-7) : shift(last,view === "overview" ? -13 : -6);
+    fields.to.value = view === "week" ? shift(monday,6) : last;
+    let loaded = [], loadedRange = "";
+    function departments(values) {
+      const selected = fields.department.value;
+      fields.department.replaceChildren(new Option("Tất cả phòng",""),...values.map(value=>new Option(value,value)));
+      if (values.includes(selected)) fields.department.value = selected;
+    }
+    departments([]);
+    function render() {
+      if (!loadedRange) return;
+      const scoped = loaded.filter(job => !fields.department.value || job.department === fields.department.value);
+      const jobs = scoped.filter(job => !fields.state.value || state(job) === fields.state.value);
+      const totals = [scoped.length,...counts(scoped)];
+      panel.querySelector(".plan-kpis").innerHTML = ["Tổng công việc",...states].map((label,i)=>
+        '<div class="plan-kpi"><span>'+label+'</span><strong class="plan-'+(tones[i-1] || "total")+'">'+totals[i]+'</strong></div>').join("");
+      if (view === "overview") {
+        summary.hidden = false;
+        renderGroups(summary,scoped);
+      }
+      details.hidden = false;
+      renderJobs(details,jobs);
+    }
+    async function load(force = false) {
+      if (!form.reportValidity()) return;
+      const from = fields.from.value, to = fields.to.value;
+      const id = ++sequence;
+      byId("pageError").hidden = true;
+      feedback.hidden = false;
+      if (from > to) { feedback.textContent = "Từ ngày phải trước hoặc bằng Đến ngày."; return; }
+      const range = from+"/"+to;
+      if (!force && loadedRange === range) { feedback.hidden = true; render(); return; }
+      feedback.textContent = "Đang tải kế hoạch…";
+      try {
+        const jobs = await request({mode:view,from,to});
+        if (id !== sequence) return;
+        loaded = jobs;
+        loadedRange = range;
+        departments([...new Set(jobs.map(job=>job.department))].sort((a,b)=>a.localeCompare(b,"vi")));
+        feedback.hidden = true;
+        render();
+      } catch (error) {
+        if (id !== sequence) return;
+        feedback.hidden = true;
+        onError(error);
+      }
+    }
+    fields.department.onchange = fields.state.onchange = render;
+    form.onsubmit = event => { event.preventDefault(); load(); };
+    reload = () => load(true);
+    load();
+  }
+  return {open,close,active:()=>!!mode,reload:()=>reload()};
+})();
+</script>

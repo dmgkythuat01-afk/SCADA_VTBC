@@ -99,6 +99,7 @@
       $("pageError").hidden = false;
     }
     function showLogin() {
+      AdminTeamPlans.close();
       S.token = "";
       S.data = null;
       S.editing = null;
@@ -282,6 +283,7 @@
       $("tableHint").textContent = "Danh mục dùng chung · " + spec().label;
     }
     function render() {
+      AdminTeamPlans.close();
       navigation();
       $("pageTitle").textContent = spec().label;
       $("breadcrumbLabel").textContent = spec().label;
@@ -832,7 +834,13 @@
       renderTable();
     };
     $("add").onclick = () => openEditor();
-    $("reload").onclick = load;
+    $("reload").onclick = () => AdminTeamPlans.active() ? AdminTeamPlans.reload() : load();
+    $("planNav").onclick = e => {
+      const button = e.target.closest("[data-plan]");
+      if (!button || S.busy || S.loading || !S.token) return;
+      $("navigation").querySelector(".active")?.classList.remove("active");
+      AdminTeamPlans.open(button.dataset.plan, filters => rpc("adminTeamPlansReport", S.token, filters), pageError);
+    };
     $("editorForm").onchange = editorChange;
     $("editorForm").onsubmit = save;
     $("addToBatch").onclick = addEquipmentToBatch;

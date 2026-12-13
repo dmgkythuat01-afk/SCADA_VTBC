@@ -54,7 +54,15 @@
           <summary>▤ <b>Nhập dữ liệu</b><span>⌄</span></summary>
           <nav id="navigation" aria-label="Danh mục nhập dữ liệu"></nav>
         </details>
-<div class="sidebar-bottom">
+        <details class="nav-group">
+          <summary>▦ <b>Quản lý kế hoạch</b><span>⌄</span></summary>
+          <nav id="planNav" aria-label="Quản lý kế hoạch">
+            <button type="button" data-plan="overview">Tổng quan tiến độ</button>
+            <button type="button" data-plan="day">Kế hoạch ngày</button>
+            <button type="button" data-plan="week">Kế hoạch tuần</button>
+          </nav>
+        </details>
+        <div class="sidebar-bottom">
           <span class="connection-dot"></span> Dữ liệu Google Sheets
           <div id="currentUser"></div>
           <button id="logout">Đăng xuất ↗</button>
@@ -115,6 +123,7 @@
           </section>
           <p id="relationHint" class="relation-hint"></p>
         </div>
+        <section id="planReport" hidden aria-label="Báo cáo kế hoạch"></section>
       </main>
     </div>
     <dialog id="editor">
@@ -171,6 +180,7 @@
       </form>
     </dialog>
     <div id="toast" class="toast" hidden role="status"></div>
+    <?!= HtmlService.createHtmlOutputFromFile('AdminTeamPlans').getContent(); ?>
     <?!= HtmlService.createHtmlOutputFromFile('Client').getContent(); ?>
   </body>
 </html>
