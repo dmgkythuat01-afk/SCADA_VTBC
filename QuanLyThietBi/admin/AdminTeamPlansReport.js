@@ -37,5 +37,14 @@ function adminTeamPlansReport(token, filters) {
     jobs.push({...job, department:department || "Chưa xác định", leader:leader || "", people, period,
       extra:job.maViec.startsWith("PS-")});
   }
+  if (mode === "day" && jobs.length) {
+    const names = new Map(readAdminRows_("TaiKhoan").map(row => [
+      adminNorm_(row.tenDangNhap), row.hoTen
+    ]));
+    for (const job of jobs) {
+      job.creatorName = names.get(adminNorm_(job.nguoiTao)) || job.nguoiTao;
+      job.reviewerName = names.get(adminNorm_(job.nguoiDanhGia)) || job.nguoiDanhGia;
+    }
+  }
   return jobs.sort((a,b) => b.period.localeCompare(a.period) || a.department.localeCompare(b.department,"vi"));
 }

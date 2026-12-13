@@ -840,7 +840,8 @@
       const button = e.target.closest("[data-plan]");
       if (!button || S.busy || S.loading || !S.token) return;
       $("navigation").querySelector(".active")?.classList.remove("active");
-      AdminTeamPlans.open(button.dataset.plan, filters => rpc("adminTeamPlansReport", S.token, filters), pageError);
+      AdminTeamPlans.open(button.dataset.plan, filters => rpc("adminTeamPlansReport", S.token, filters),
+        pageError, S.data.user.name || S.data.user.username);
     };
     $("editorForm").onchange = editorChange;
     $("editorForm").onsubmit = save;

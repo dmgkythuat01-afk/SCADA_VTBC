@@ -180,6 +180,7 @@
       </form>
     </dialog>
     <div id="toast" class="toast" hidden role="status"></div>
+    <?!= HtmlService.createHtmlOutputFromFile('AdminDailyPlanPrint').getContent(); ?>
     <?!= HtmlService.createHtmlOutputFromFile('AdminTeamPlans').getContent(); ?>
     <?!= HtmlService.createHtmlOutputFromFile('Client').getContent(); ?>
   </body>
