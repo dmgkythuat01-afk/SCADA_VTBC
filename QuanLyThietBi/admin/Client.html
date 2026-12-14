@@ -135,11 +135,13 @@
       }
     }
     function showData() {
+      const entering = $("app").hidden;
       $("login").hidden = true;
       $("app").hidden = false;
       $("currentUser").textContent = S.data.user.name || S.data.user.username;
       $("pageError").hidden = true;
       render();
+      if (entering) openTeamPlan("day");
     }
     function navigation() {
       $("navigation").innerHTML = [
@@ -839,10 +841,14 @@
     $("planNav").onclick = e => {
       const button = e.target.closest("[data-plan]");
       if (!button || S.busy || S.loading || !S.token) return;
-      $("navigation").querySelector(".active")?.classList.remove("active");
-      AdminTeamPlans.open(button.dataset.plan, filters => rpc("adminTeamPlansReport", S.token, filters),
-        pageError, S.data.user.name || S.data.user.username);
+      openTeamPlan(button.dataset.plan);
     };
+    function openTeamPlan(view) {
+      $("planNav").closest("details").open = true;
+      $("navigation").querySelector(".active")?.classList.remove("active");
+      AdminTeamPlans.open(view, filters => rpc("adminTeamPlansReport", S.token, filters),
+        pageError, S.data.user.name || S.data.user.username);
+    }
     $("editorForm").onchange = editorChange;
     $("editorForm").onsubmit = save;
     $("addToBatch").onclick = addEquipmentToBatch;
