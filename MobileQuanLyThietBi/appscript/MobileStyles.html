@@ -1429,4 +1429,12 @@
     .m-login-copy{padding:24px 0 10px;}
     .m-login h1{font-size:27px;}
   }
+  @media screen and (max-width: 1023px), screen and (pointer: coarse) {
+    /* Keep focused fields at the size Safari needs to avoid automatic zoom. */
+    input:not([type="checkbox"], [type="radio"], [type="file"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 </style>
