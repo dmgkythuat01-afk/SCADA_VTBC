@@ -61,6 +61,7 @@
       review: null,
       reviewKey: "",
       dateRange: null,
+      resultDateRange: null,
       datePreset: true,
     };
     function rpc(method, ...args) {
@@ -617,7 +618,8 @@
       if (M.page === "assigned") {
         const lists = MobilePreapproval.assignedLists(rows,M.data.user);
         const section = (kind,title,list,hint) => '<section class="m-card m-assignment-list" data-assignment-kind="'+kind+'"><div class="m-section-head"><h2>'+title+'</h2><span class="m-hint">'+list.length+' phiếu</span></div><p class="m-hint">'+hint+'</p>'+(list.length ? grouped(list) : empty('Chưa có phiếu phù hợp','Thử đổi bộ lọc ngày hoặc bộ lọc trạng thái.'))+'</section>';
-        $("mobileTicketGroups").innerHTML = section('initial','Phân công ban đầu cho tôi',lists.initial,'Mở phiếu chờ phân công để chọn người thực hiện; các phiếu đã phân công vẫn ở đây để theo dõi.') + section('worker','Giao cho tôi',lists.worker,'Các phiếu bạn được chọn trực tiếp thực hiện: lập biện pháp và bàn giao sau khi được duyệt.') + technicalResults();
+        $("mobileTicketGroups").innerHTML = section('initial','Phân công ban đầu cho tôi',lists.initial,'Mở phiếu chờ phân công để chọn người thực hiện; các phiếu đã phân công vẫn ở đây để theo dõi.') + section('worker','Giao cho tôi',lists.worker,'Các phiếu bạn được chọn trực tiếp thực hiện: lập biện pháp và bàn giao sau khi được duyệt.') + '<div id="mobileResultsCard"></div>';
+        renderTechnicalResults();
       } else {
         $("mobileTicketGroups").innerHTML = rows.length ? grouped(rows) : empty('Không có phiếu phù hợp','Thử đổi bộ lọc hoặc tải lại dữ liệu.');
       }
@@ -692,13 +694,23 @@
         return;
       }
     }
-    function technicalResults() {
-      const visibleIds = dateIds();
+    function renderTechnicalResults() {
+      const range = M.resultDateRange || MobileDateRange.lastSeven(M.data.today);
+      const visibleIds = new Set(M.data.requests.filter(r =>
+        MobileDateRange.matches(r,range),
+      ).map(r => r.id));
       const reports = M.data.reports
         .filter((d) => visibleIds.has(d.requestId))
         .filter((d) => d.createdBy === M.data.user.email)
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-      return '<section class="m-card m-assignment-list"><div class="m-section-head"><h2>K\u1EBFt qu\u1EA3</h2></div>' +
+      $("mobileResultsCard").innerHTML =
+        '<section class="m-card m-assignment-list"><div class="m-section-head"><h2>Kết quả</h2></div>'+
+        '<form id="mobileResultsDateForm"><div class="m-date-toolbar"><strong>Ngày tạo phiếu</strong>'+
+        '<div class="m-date-actions"><button class="m-primary" type="submit">Lọc</button>'+
+        '<button id="mobileResultsDateReset" type="button" aria-label="7 ngày gần nhất">7 ngày</button></div></div>'+
+        '<div class="m-date-fields">'+dateField("mobileResultsFrom","Từ ngày",range.from)+
+        dateField("mobileResultsTo","Đến ngày",range.to)+'</div>'+
+        '<p id="mobileResultsDateError" class="m-error" role="alert"></p></form>'+
         (reports.length
           ? reports
               .map((d) => {
@@ -728,6 +740,23 @@
               "Chưa có báo cáo",
               "Mở một phiếu yêu cầu để nhận xử lý và gửi kết quả.",
             )) + "</section>";
+      ["mobileResultsFrom","mobileResultsTo"].forEach(bindDateField);
+      $("mobileResultsDateForm").onsubmit = event => {
+        event.preventDefault();
+        try {
+          M.resultDateRange = MobileDateRange.validate(
+            $("mobileResultsFrom").value,
+            $("mobileResultsTo").value,
+          );
+          renderTechnicalResults();
+        } catch (error) {
+          $("mobileResultsDateError").textContent = error.message;
+        }
+      };
+      $("mobileResultsDateReset").onclick = () => {
+        M.resultDateRange = null;
+        renderTechnicalResults();
+      };
     }
     function assetName(id) {
       return M.data.assets.find((a) => a.id === id)?.name || "";
@@ -1580,6 +1609,7 @@
         $(id).close();
       M.nextSnapshot = null;
       M.dateRange = null;
+      M.resultDateRange = null;
       M.datePreset = true;
       sessionStorage.removeItem("dmgMobileWorkSession");
       for (let i = sessionStorage.length - 1; i >= 0; i--) {
