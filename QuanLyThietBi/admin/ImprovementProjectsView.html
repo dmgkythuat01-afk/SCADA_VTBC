@@ -14,6 +14,28 @@
 .ip-overdue{color:#a22b23;font-weight:700}
 .ip-muted{color:#547067}
 .ip-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.ip-toolbar,.ip-detail-head,.ip-pagebar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.ip-toolbar h2,.ip-detail-head h2{margin:0;overflow-wrap:anywhere}
+.ip-filterbar{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin-top:16px}
+.ip-filterbar label{display:grid;gap:5px;min-width:0}
+.ip-filterbar input,.ip-filterbar select{width:100%;min-width:0}
+.ip-records{display:grid;gap:8px;margin-top:12px}
+.ip-record{width:100%;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:12px;border:1px solid #dbe7e0;background:#fbfdfb}
+.ip-record>span,.ip-meta-card{min-width:0;overflow-wrap:anywhere}
+.ip-caption{display:block;font-size:11px;font-weight:500;color:#547067;margin-bottom:3px}
+.ip-chip{display:inline-block;padding:3px 8px;border-radius:100px;background:#e8f3ed;color:#23543a;font-size:11px;font-weight:700}
+.ip-chip-late{background:#fcecea;color:#922822}
+.ip-meter{display:block;height:6px;border-radius:6px;background:#e0eae4;margin-top:5px;overflow:hidden}
+.ip-meter i{display:block;height:100%;background:#188161}
+.ip-meta-card{border:1px solid #e0eae4;border-radius:10px;padding:10px}
+.ip-detail-head .ip-actions,.ip-toolbar .ip-actions{margin:0}
+.ip-pagebar{margin-top:12px}
+.ip-pagebar .ip-actions{margin:0}
+.ip-card .ip-scroll{margin-top:12px}
+@media(max-width:700px){
+  .ip-filterbar,.ip-record{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ip-filterbar label:first-child,.ip-record>span:first-child{grid-column:1/-1}
+}
 </style>
 <script>
 const ImprovementProjects = (() => {
@@ -28,12 +50,16 @@ const ImprovementProjects = (() => {
     rows.map(row=>"<tr>"+row.map(cell).join("")+"</tr>").join("")+"</tbody></table></div>";
   const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value===selected?" selected":"")+'>'+esc(label)+'</option>';
   let view = "", request, onError, data, generation = 0, projectId = "", projectEditor = null, taskEditor = null, saving = false;
+  let listSearch = "", listOwner = "", listState = "active", listPage = 0;
   function close() {
     generation++;
     view = "";
     saving = false;
     data = null;
     projectId = "";
+    listSearch = listOwner = "";
+    listState = "active";
+    listPage = 0;
     projectEditor = taskEditor = null;
     root.hidden = true;
     root.replaceChildren();
@@ -67,6 +93,7 @@ const ImprovementProjects = (() => {
     request = rpc;
     onError = showError;
     projectEditor = taskEditor = null;
+    if (mode === "list") projectId = "";
     selectView(mode);
     if (data) render();
     else reload();
@@ -122,10 +149,22 @@ const ImprovementProjects = (() => {
     const person = (label,key,selected) => '<label>'+label+'<select name="'+key+'" required>'+option("","Chọn người",selected)+
       data.staff.map(([id,label])=>option(id,label,selected)).join("")+'</select></label>';
     const actions = '<div class="ip-actions ip-wide"><button type="submit" class="primary">Lưu</button><button type="button" data-cancel-editor>Hủy</button></div>';
-    let markup = '<section class="ip-card"><h2>Danh sách dự án</h2><div class="ip-actions"><button class="primary" type="button" data-new-project>Tạo dự án</button></div>'+
-      (!staffReady ? '<p class="ip-overdue">Thiếu cột phongBan trong sheet TaiKhoan.</p>' :
-        !staff.size ? '<p class="ip-muted">Chưa có tài khoản thuộc bộ phận Kỹ thuật.</p>' : "")+
-      (projects.length ? table(["Dự án","Phụ trách","Deadline","Hoàn thành","Việc quá hạn","Trạng thái"],projectList) : '<p>Chưa có dự án.</p>')+'</section>';
+    let markup = "";
+    if (!project && !projectEditor) {
+      markup = '<section class="ip-card"><div class="ip-toolbar"><h2>Danh sách dự án</h2>'+
+        '<button class="primary" type="button" data-new-project>Tạo dự án</button></div>'+
+        (!staffReady ? '<p class="ip-overdue">Thiếu cột phongBan trong sheet TaiKhoan.</p>' :
+          !staff.size ? '<p class="ip-muted">Chưa có tài khoản thuộc bộ phận Kỹ thuật.</p>' : "")+
+        '<div class="ip-filterbar"><label>Tìm dự án<input type="search" id="ipListSearch" placeholder="Tên hoặc mục tiêu dự án" value="'+esc(listSearch)+'"></label>'+
+        '<label>Người phụ trách<select id="ipListOwner">'+option("","Tất cả",listOwner)+
+          data.staff.map(([id,label])=>option(id,label,listOwner)).join("")+'</select></label>'+
+        '<label>Trạng thái<select id="ipListState">'+
+          [["active","Đang thực hiện"],["late","Quá hạn"],["closed","Đã đóng"],["all","Tất cả"]]
+             .map(([id,label])=>option(id,label,listState)).join("")+'</select></label></div>'+
+        '<div id="ipListRows"></div></section>';
+    } else {
+      markup = '<div><button type="button" data-project-back>← Danh sách dự án</button></div>';
+    }
     if (projectEditor) {
       markup += '<section class="ip-card"><h2>'+(projectEditor.tenDuAn?"Sửa dự án":"Tạo dự án")+'</h2><form id="improvementProjectForm" class="ip-grid">'+
         text("Tên dự án","title",projectEditor.tenDuAn,180)+person("Phụ trách chính","owner",projectEditor.phuTrach)+
@@ -134,9 +173,18 @@ const ImprovementProjects = (() => {
     }
     if (project) {
       const assigned = tasks.filter(task=>task.duAnId===project.id);
-      markup += '<section class="ip-card"><h2>'+esc(project.tenDuAn)+'</h2><p class="ip-text">'+esc(project.mucTieu)+'</p>'+
-        '<div class="ip-actions"><button type="button" data-edit-project>Sửa dự án</button>'+
-        (project.trangThai!=="Đã đóng" ? '<button type="button" class="primary" data-new-task>Giao đầu việc</button><button type="button" data-close-project>Đóng dự án</button>' : '')+'</div>'+
+      const completed = assigned.filter(task=>task.trangThai==="Hoàn thành").length;
+      const late = project.trangThai==="Đã đóng" ? 0 : assigned.filter(taskLate).length;
+      markup += '<section class="ip-card"><div class="ip-detail-head"><h2>'+esc(project.tenDuAn)+'</h2>'+
+        '<span class="ip-chip'+(projectLate(project)?" ip-chip-late":"")+'">'+
+        esc(projectLate(project)?"Quá hạn":project.trangThai)+'</span></div><p class="ip-text">'+esc(project.mucTieu)+'</p>'+
+        '<div class="ip-grid">'+
+        [["Phụ trách chính",name(project.phuTrach)],["Hạn dự án",deadline(project.hanDuAn,projectLate(project))],
+          ["Đầu việc hoàn thành",completed+"/"+assigned.length],["Đầu việc quá hạn",late]]
+          .map(([label,value])=>'<div class="ip-meta-card"><span class="ip-caption">'+label+'</span><strong>'+value+'</strong></div>').join("")+'</div></section>'+
+        '<section class="ip-card"><div class="ip-toolbar"><h2>Đầu việc</h2><div class="ip-actions">'+
+        '<button type="button" data-edit-project>Sửa dự án</button>'+
+        (project.trangThai!=="Đã đóng" ? '<button type="button" data-close-project>Đóng dự án</button><button type="button" class="primary" data-new-task>Giao đầu việc</button>' : '')+'</div></div>'+
         (assigned.length ? table(["Đầu việc","Người thực hiện","Deadline","Trạng thái","Thao tác"],assigned.map(task=>[
           '<span class="ip-text">'+esc(task.noiDung)+'</span>',name(task.nguoiThucHien),deadline(task.hanCongViec,project.trangThai!=="Đã đóng" && taskLate(task)),
           esc(task.trangThai),project.trangThai!=="Đã đóng" ? '<button type="button" data-edit-task="'+esc(task.id)+'">Sửa</button>' : ""
@@ -148,6 +196,53 @@ const ImprovementProjects = (() => {
         area("Nội dung công việc","text",taskEditor.noiDung)+actions+'</form></section>';
     }
     root.innerHTML = markup;
+    const listRows = $("ipListRows");
+    if (listRows) {
+      const byProject = new Map();
+      for (const task of tasks) {
+        const stats = byProject.get(task.duAnId) || {total:0,done:0,late:0};
+        stats.total++;
+        if (task.trangThai === "Hoàn thành") stats.done++;
+        else if (taskLate(task)) stats.late++;
+        byProject.set(task.duAnId,stats);
+      }
+      const refreshRows = () => {
+        const phrase = listSearch.trim().toLocaleLowerCase("vi");
+        const matches = projects.filter(item=>
+          (!listOwner || item.phuTrach === listOwner) &&
+          (!phrase || (item.tenDuAn+" "+item.mucTieu).toLocaleLowerCase("vi").includes(phrase)) &&
+          (listState==="all" || (listState==="late" ? projectLate(item) :
+            listState==="closed" ? item.trangThai==="Đã đóng" : item.trangThai!=="Đã đóng"))
+        ).sort((a,b)=>Number(projectLate(b))-Number(projectLate(a)) || a.hanDuAn.localeCompare(b.hanDuAn));
+        const pageSize = 10, pages = Math.max(1,Math.ceil(matches.length/pageSize));
+        listPage = Math.min(listPage,pages-1);
+        const rows = matches.slice(listPage*pageSize,(listPage+1)*pageSize).map(item=>{
+          const stats = byProject.get(item.id) || {total:0,done:0,late:0};
+          const late = projectLate(item), pct = stats.total ? Math.round(stats.done*100/stats.total) : 0;
+          return '<button type="button" class="ip-record" data-project="'+esc(item.id)+'">'+
+            '<span><strong>'+esc(item.tenDuAn)+'</strong><br><span class="ip-chip'+(late?" ip-chip-late":"")+'">'+
+            esc(late?"Quá hạn":item.trangThai)+'</span></span>'+
+            '<span><span class="ip-caption">Phụ trách</span>'+name(item.phuTrach)+'</span>'+
+            '<span><span class="ip-caption">Hạn dự án</span>'+date(item.hanDuAn)+'</span>'+
+            '<span><span class="ip-caption">Hoàn thành</span>'+stats.done+'/'+stats.total+
+            (stats.late && item.trangThai!=="Đã đóng" ? ' · <span class="ip-overdue">'+stats.late+' trễ</span>' : '')+
+            '<span class="ip-meter" aria-hidden="true"><i style="width:'+pct+'%"></i></span></span></button>';
+        });
+        listRows.innerHTML = '<div class="ip-records">'+(rows.join("") || '<p>Không có dự án phù hợp.</p>')+'</div>'+
+          '<div class="ip-pagebar"><span class="ip-muted">'+matches.length+' dự án'+(pages>1?' · Trang '+(listPage+1)+'/'+pages:'')+'</span>'+
+          (pages>1?'<div class="ip-actions"><button type="button" data-offset="-1" '+(!listPage?"disabled":"")+
+            '>Trang trước</button><button type="button" data-offset="1" '+(listPage+1===pages?"disabled":"")+
+            '>Trang sau</button></div>':'')+'</div>';
+      };
+      $("ipListSearch").oninput = event => { listSearch = event.target.value; listPage = 0; refreshRows(); };
+      $("ipListOwner").onchange = event => { listOwner = event.target.value; listPage = 0; refreshRows(); };
+      $("ipListState").onchange = event => { listState = event.target.value; listPage = 0; refreshRows(); };
+      listRows.onclick = event => {
+        const pager = event.target.closest("[data-offset]");
+        if (pager) { listPage += Number(pager.dataset.offset); refreshRows(); }
+      };
+      refreshRows();
+    }
     function bind(id,action,extra) {
       const form = $(id);
       if (!form) return;
@@ -183,6 +278,9 @@ const ImprovementProjects = (() => {
       projectId = button.dataset.project;
       projectEditor = taskEditor = null;
       selectView("list");
+    } else if (button.hasAttribute("data-project-back")) {
+      projectId = "";
+      projectEditor = taskEditor = null;
     } else if (button.hasAttribute("data-new-project")) {
       projectEditor = {id:crypto.randomUUID()};
       taskEditor = null;
@@ -202,7 +300,8 @@ const ImprovementProjects = (() => {
       return;
     } else return;
     render();
-    root.querySelector("form")?.scrollIntoView({block:"nearest"});
+    if (button.dataset.project || button.hasAttribute("data-project-back")) root.scrollIntoView({block:"start"});
+    else root.querySelector("form")?.scrollIntoView({block:"nearest"});
   };
   return {open,close,reload,active:()=>!!view};
 })();
