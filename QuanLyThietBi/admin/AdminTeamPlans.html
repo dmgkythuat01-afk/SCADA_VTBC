@@ -134,14 +134,14 @@ const AdminTeamPlans = (() => {
       '<button type="submit" class="primary">Áp dụng</button></form>'+
       '<p class="plan-small" role="status" hidden></p><div class="plan-kpis"></div>'+
       '<section class="plan-box" data-summary hidden></section><section class="plan-box" data-jobs hidden></section>'+
-      (view === "day" ? '<section class="plan-box" data-daily-print hidden></section>' : "");
+      (view !== "overview" ? '<section class="plan-box" data-plan-print hidden></section>' : "");
     const form = panel.querySelector("form"), fields = form.elements;
     const feedback = panel.querySelector('[role="status"]');
     const summary = panel.querySelector("[data-summary]"), details = panel.querySelector("[data-jobs]");
     const last = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
     const monday = shift(last,-((new Date(last).getUTCDay()+6)%7));
-    const printCard = panel.querySelector("[data-daily-print]");
-    const printDate = printCard ? AdminDailyPlanPrint.mount(printCard,{defaultDay:last,admin,dateField}) : null;
+    const printCard = panel.querySelector("[data-plan-print]");
+    const printDate = printCard ? AdminDailyPlanPrint.mount(printCard,{defaultDay:last,admin,dateField,isWeek:view === "week"}) : null;
     const tomorrow = shift(last,1);
     const preset = fields.preset;
     if (view === "week") {
