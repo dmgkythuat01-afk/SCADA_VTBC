@@ -141,7 +141,10 @@
       $("currentUser").textContent = S.data.user.name || S.data.user.username;
       $("pageError").hidden = true;
       render();
-      if (entering) openTeamPlan("day");
+      if (entering) {
+        $("navigation").closest("details").open = false;
+        openTeamPlan("day");
+      }
     }
     function navigation() {
       $("navigation").innerHTML = [
