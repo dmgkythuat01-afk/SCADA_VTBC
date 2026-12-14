@@ -36,6 +36,13 @@
   .ip-filterbar,.ip-record{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ip-filterbar label:first-child,.ip-record>span:first-child{grid-column:1/-1}
 }
+.ip-range{display:grid;grid-template-columns:repeat(2,minmax(0,180px)) auto;align-items:end;gap:12px}
+.ip-range label{display:grid;gap:5px;min-width:0}
+.ip-range .plan-date input[type=date]{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.ip-range .plan-date input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.ip-range-error{grid-column:1/-1;margin:0;color:#a22b23}
+.ip-range-error:empty{display:none}
+@media(max-width:560px){.ip-range{grid-template-columns:repeat(2,minmax(0,1fr))}.ip-range > button{grid-column:1/-1;justify-self:start}}
 </style>
 <script>
 const ImprovementProjects = (() => {
@@ -50,6 +57,7 @@ const ImprovementProjects = (() => {
     rows.map(row=>"<tr>"+row.map(cell).join("")+"</tr>").join("")+"</tbody></table></div>";
   const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value===selected?" selected":"")+'>'+esc(label)+'</option>';
   let view = "", request, onError, data, generation = 0, projectId = "", projectEditor = null, taskEditor = null, saving = false;
+  let dateRange;
   let listSearch = "", listOwner = "", listState = "active", listPage = 0;
   function close() {
     generation++;
@@ -60,6 +68,7 @@ const ImprovementProjects = (() => {
     listSearch = listOwner = "";
     listState = "active";
     listPage = 0;
+    dateRange = null;
     projectEditor = taskEditor = null;
     root.hidden = true;
     root.replaceChildren();
@@ -98,10 +107,43 @@ const ImprovementProjects = (() => {
     if (data) render();
     else reload();
   }
+  function renderRange() {
+    const field = (name,label,value) => '<label>'+label+
+      '<span class="plan-date"><span class="plan-date-value" aria-hidden="true">'+date(value)+'</span>'+
+      '<input type="date" name="'+name+'" value="'+esc(value)+'" required></span></label>';
+    root.insertAdjacentHTML("afterbegin",'<form id="ipRange" class="ip-card ip-range">'+
+      field("from","Từ ngày",dateRange.from)+field("to","Đến ngày",dateRange.to)+
+      '<button type="submit" class="primary">Lọc</button><p class="ip-range-error" role="alert"></p></form>');
+    const form = $("ipRange");
+    for (const input of [form.elements.from,form.elements.to]) {
+      const update = () => { input.previousElementSibling.textContent = date(input.value); };
+      input.addEventListener("change",update);
+      input.addEventListener("input",update);
+    }
+    form.onsubmit = event => {
+      event.preventDefault();
+      const from = form.elements.from.value, to = form.elements.to.value;
+      if (!from || !to || from > to) {
+        form.querySelector("[role=alert]").textContent = "Từ ngày phải trước hoặc bằng Đến ngày.";
+        return;
+      }
+      dateRange = {from,to};
+      projectId = "";
+      projectEditor = taskEditor = null;
+      listPage = 0;
+      render();
+    };
+  }
   function render() {
-    const {projects,tasks,reports,photos,today,staffReady} = data;
+    const {tasks,reports,photos,today,staffReady} = data;
+    const year = today.slice(0,4);
+    dateRange ||= {from:year+"-01-01",to:year+"-12-31"};
+    const allProjects = data.projects;
+    const projects = allProjects.filter(item=>item.ngayBatDau <= dateRange.to && item.hanDuAn >= dateRange.from);
+    const projectIds = new Set(projects.map(item=>item.id));
+    const periodTasks = tasks.filter(task=>projectIds.has(task.duAnId));
     const staff = new Map(data.staff), name = id => esc(staff.get(id) || id || "—");
-    const project = projects.find(item=>item.id===projectId);
+    const project = allProjects.find(item=>item.id===projectId);
     const taskLate = task => task.trangThai!=="Hoàn thành" && task.hanCongViec < today;
     const projectLate = item => item.trangThai!=="Đã đóng" && item.hanDuAn < today;
     const deadline = (value,late) => '<span class="'+(late?"ip-overdue":"")+'">'+date(value)+(late?" · Quá hạn":"")+'</span>';
@@ -116,22 +158,29 @@ const ImprovementProjects = (() => {
       const stats = [
         ["Dự án đang thực hiện",projects.filter(item=>item.trangThai!=="Đã đóng").length],
         ["Dự án quá hạn",projects.filter(projectLate).length],
-        ["Đầu việc hoàn thành",tasks.filter(task=>task.trangThai==="Hoàn thành").length],
-        ["Đầu việc quá hạn",tasks.filter(taskLate).length]
+        ["Đầu việc hoàn thành",periodTasks.filter(task=>task.trangThai==="Hoàn thành").length],
+        ["Đầu việc quá hạn",periodTasks.filter(taskLate).length]
       ];
       root.innerHTML = '<div class="ip-grid">'+stats.map(([label,count])=>
         '<section class="ip-card"><h2>'+label+'</h2><strong>'+count+'</strong></section>').join("")+'</div>'+
         '<section class="ip-card"><h2>Tiến độ theo dự án</h2>'+
         (projects.length ? table(["Dự án","Phụ trách","Deadline","Hoàn thành","Việc quá hạn","Trạng thái"],projectList) : '<p>Chưa có dự án.</p>')+'</section>';
+      renderRange();
       return;
     }
     if (view === "reports") {
-      const items = reports.filter(item=>!project || item.duAnId===project.id).sort((a,b)=>b.lucGui.localeCompare(a.lucGui));
+      const formatter = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"});
+      const items = reports.filter(item=>{
+        const instant = Date.parse(item.lucGui);
+        if (!Number.isFinite(instant) || (project && item.duAnId!==project.id)) return false;
+        const day = formatter.format(new Date(instant));
+        return day >= dateRange.from && day <= dateRange.to;
+      }).sort((a,b)=>b.lucGui.localeCompare(a.lucGui));
       root.innerHTML = '<section class="ip-card"><label>Dự án<select id="improvementReportFilter">'+
-        option("","Tất cả dự án",projectId)+projects.map(item=>option(item.id,item.tenDuAn,projectId)).join("")+'</select></label></section>'+
+        option("","Tất cả dự án",projectId)+allProjects.map(item=>option(item.id,item.tenDuAn,projectId)).join("")+'</select></label></section>'+
         (items.length ? items.map(item=>{
           const task = tasks.find(row=>row.id===item.congViecId);
-          const title = projects.find(row=>row.id===item.duAnId)?.tenDuAn || "Báo cáo dự án";
+          const title = allProjects.find(row=>row.id===item.duAnId)?.tenDuAn || "Báo cáo dự án";
           return '<article class="ip-card"><h2>'+esc(title)+'</h2><p class="ip-muted">'+name(item.nguoiGui)+
             (item.lucGui ? ' · '+esc(new Date(item.lucGui).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})) : '')+
             (task ? ' · '+esc(task.noiDung) : '')+'</p><p class="ip-text">'+esc(item.noiDung)+'</p>'+
@@ -140,6 +189,7 @@ const ImprovementProjects = (() => {
             '<div class="ip-actions">'+photos.filter(photo=>photo.baoCaoId===item.id && /^[a-zA-Z0-9_-]+$/.test(photo.driveFileId)).map(photo=>
               '<a class="sheet-link" target="_blank" rel="noopener" href="https://drive.google.com/open?id='+esc(photo.driveFileId)+'">'+esc(photo.tenAnh || "Mở ảnh")+'</a>').join("")+'</div></article>';
         }).join("") : '<section class="ip-card"><h2>Chưa có báo cáo</h2></section>');
+      renderRange();
       $("improvementReportFilter").onchange = event => { projectId = event.target.value; render(); };
       return;
     }
@@ -196,6 +246,7 @@ const ImprovementProjects = (() => {
         area("Nội dung công việc","text",taskEditor.noiDung)+actions+'</form></section>';
     }
     root.innerHTML = markup;
+    if (!project && !projectEditor) renderRange();
     const listRows = $("ipListRows");
     if (listRows) {
       const byProject = new Map();
