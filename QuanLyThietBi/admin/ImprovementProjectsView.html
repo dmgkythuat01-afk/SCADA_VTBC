@@ -1,0 +1,209 @@
+<style>
+#improvementPanel{display:grid;gap:16px;min-width:0}
+#improvementPanel[hidden]{display:none}
+.ip-card{padding:18px;border:1px solid #d9e5df;border-radius:14px;background:#fff;min-width:0}
+.ip-card h2{margin:0 0 10px;font-size:18px}
+.ip-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.ip-grid label{min-width:0}
+.ip-wide{grid-column:1/-1}
+.ip-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ip-scroll{overflow-x:auto}
+.ip-scroll table{width:100%;min-width:640px;border-collapse:collapse}
+.ip-scroll th,.ip-scroll td{border-bottom:1px solid #e0eae4;padding:10px;text-align:left;white-space:normal;vertical-align:top}
+.ip-scroll th{background:#edf5f0}
+.ip-overdue{color:#a22b23;font-weight:700}
+.ip-muted{color:#547067}
+.ip-text{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<script>
+const ImprovementProjects = (() => {
+  const $ = id => document.getElementById(id);
+  const root = $("improvementPanel"), nav = $("improvementNav");
+  const labels = {overview:"Tổng quan dự án",list:"Danh sách dự án",reports:"Báo cáo và hình ảnh"};
+  const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const date = value => value ? value.split("-").reverse().join("/") : "—";
+  const cell = value => "<td>"+value+"</td>";
+  const table = (head,rows) => '<div class="ip-scroll"><table><thead><tr>'+
+    head.map(label=>'<th scope="col">'+label+'</th>').join("")+'</tr></thead><tbody>'+
+    rows.map(row=>"<tr>"+row.map(cell).join("")+"</tr>").join("")+"</tbody></table></div>";
+  const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value===selected?" selected":"")+'>'+esc(label)+'</option>';
+  let view = "", request, onError, data, generation = 0, projectId = "", projectEditor = null, taskEditor = null, saving = false;
+  function close() {
+    generation++;
+    view = "";
+    saving = false;
+    data = null;
+    projectId = "";
+    projectEditor = taskEditor = null;
+    root.hidden = true;
+    root.replaceChildren();
+    nav.querySelector(".active")?.classList.remove("active");
+  }
+  function clearNav() { nav.querySelector(".active")?.classList.remove("active"); }
+  function selectView(mode) {
+    view = mode;
+    nav.querySelectorAll("[data-improvement]").forEach(button=>button.classList.toggle("active",button.dataset.improvement===view));
+    $("menuGroupLabel").textContent = "Dự án Cải tiến";
+    $("pageTitle").textContent = $("breadcrumbLabel").textContent = labels[view];
+    $("pageDescription").textContent = "Theo dõi đầu việc, người phụ trách và thời hạn dự án.";
+    $("pageError").hidden = true;
+    root.hidden = false;
+  }
+  async function reload() {
+    const id = ++generation;
+    root.innerHTML = '<section class="ip-card" role="status">Đang tải dự án…</section>';
+    try {
+      const result = await request("load");
+      if (id !== generation) return;
+      data = result;
+      render();
+    } catch (error) {
+      if (id !== generation) return;
+      root.replaceChildren();
+      onError(error);
+    }
+  }
+  function open(mode,rpc,showError) {
+    request = rpc;
+    onError = showError;
+    projectEditor = taskEditor = null;
+    selectView(mode);
+    if (data) render();
+    else reload();
+  }
+  function render() {
+    const {projects,tasks,reports,photos,today,staffReady} = data;
+    const staff = new Map(data.staff), name = id => esc(staff.get(id) || id || "—");
+    const project = projects.find(item=>item.id===projectId);
+    const taskLate = task => task.trangThai!=="Hoàn thành" && task.hanCongViec < today;
+    const projectLate = item => item.trangThai!=="Đã đóng" && item.hanDuAn < today;
+    const deadline = (value,late) => '<span class="'+(late?"ip-overdue":"")+'">'+date(value)+(late?" · Quá hạn":"")+'</span>';
+    const projectLink = item => '<button type="button" data-project="'+esc(item.id)+'">'+esc(item.tenDuAn)+'</button>';
+    const projectList = projects.map(item=>{
+      const assigned = tasks.filter(task=>task.duAnId===item.id);
+      return [projectLink(item),name(item.phuTrach),deadline(item.hanDuAn,projectLate(item)),
+        assigned.filter(task=>task.trangThai==="Hoàn thành").length+"/"+assigned.length,
+        assigned.filter(taskLate).length,esc(item.trangThai)];
+    });
+    if (view === "overview") {
+      const stats = [
+        ["Dự án đang thực hiện",projects.filter(item=>item.trangThai!=="Đã đóng").length],
+        ["Dự án quá hạn",projects.filter(projectLate).length],
+        ["Đầu việc hoàn thành",tasks.filter(task=>task.trangThai==="Hoàn thành").length],
+        ["Đầu việc quá hạn",tasks.filter(taskLate).length]
+      ];
+      root.innerHTML = '<div class="ip-grid">'+stats.map(([label,count])=>
+        '<section class="ip-card"><h2>'+label+'</h2><strong>'+count+'</strong></section>').join("")+'</div>'+
+        '<section class="ip-card"><h2>Tiến độ theo dự án</h2>'+
+        (projects.length ? table(["Dự án","Phụ trách","Deadline","Hoàn thành","Việc quá hạn","Trạng thái"],projectList) : '<p>Chưa có dự án.</p>')+'</section>';
+      return;
+    }
+    if (view === "reports") {
+      const items = reports.filter(item=>!project || item.duAnId===project.id).sort((a,b)=>b.lucGui.localeCompare(a.lucGui));
+      root.innerHTML = '<section class="ip-card"><label>Dự án<select id="improvementReportFilter">'+
+        option("","Tất cả dự án",projectId)+projects.map(item=>option(item.id,item.tenDuAn,projectId)).join("")+'</select></label></section>'+
+        (items.length ? items.map(item=>{
+          const task = tasks.find(row=>row.id===item.congViecId);
+          const title = projects.find(row=>row.id===item.duAnId)?.tenDuAn || "Báo cáo dự án";
+          return '<article class="ip-card"><h2>'+esc(title)+'</h2><p class="ip-muted">'+name(item.nguoiGui)+
+            (item.lucGui ? ' · '+esc(new Date(item.lucGui).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})) : '')+
+            (task ? ' · '+esc(task.noiDung) : '')+'</p><p class="ip-text">'+esc(item.noiDung)+'</p>'+
+            (item.vuongMac ? '<p class="ip-text"><b>Vướng mắc:</b> '+esc(item.vuongMac)+'</p>':'')+
+            (item.ketQua ? '<p class="ip-text"><b>Kết quả:</b> '+esc(item.ketQua)+'</p>':'')+
+            '<div class="ip-actions">'+photos.filter(photo=>photo.baoCaoId===item.id && /^[a-zA-Z0-9_-]+$/.test(photo.driveFileId)).map(photo=>
+              '<a class="sheet-link" target="_blank" rel="noopener" href="https://drive.google.com/open?id='+esc(photo.driveFileId)+'">'+esc(photo.tenAnh || "Mở ảnh")+'</a>').join("")+'</div></article>';
+        }).join("") : '<section class="ip-card"><h2>Chưa có báo cáo</h2></section>');
+      $("improvementReportFilter").onchange = event => { projectId = event.target.value; render(); };
+      return;
+    }
+    const text = (label,key,value,max) => '<label>'+label+'<input name="'+key+'" value="'+esc(value)+'" required maxlength="'+max+'"></label>';
+    const area = (label,key,value) => '<label class="ip-wide">'+label+'<textarea name="'+key+'" required maxlength="2500">'+esc(value)+'</textarea></label>';
+    const day = (label,key,value) => '<label>'+label+'<input name="'+key+'" value="'+esc(value)+'" type="date" required></label>';
+    const person = (label,key,selected) => '<label>'+label+'<select name="'+key+'" required>'+option("","Chọn người",selected)+
+      data.staff.map(([id,label])=>option(id,label,selected)).join("")+'</select></label>';
+    const actions = '<div class="ip-actions ip-wide"><button type="submit" class="primary">Lưu</button><button type="button" data-cancel-editor>Hủy</button></div>';
+    let markup = '<section class="ip-card"><h2>Danh sách dự án</h2><div class="ip-actions"><button class="primary" type="button" data-new-project>Tạo dự án</button></div>'+
+      (!staffReady ? '<p class="ip-overdue">Thiếu cột phongBan trong sheet TaiKhoan.</p>' :
+        !staff.size ? '<p class="ip-muted">Chưa có tài khoản thuộc bộ phận Kỹ thuật.</p>' : "")+
+      (projects.length ? table(["Dự án","Phụ trách","Deadline","Hoàn thành","Việc quá hạn","Trạng thái"],projectList) : '<p>Chưa có dự án.</p>')+'</section>';
+    if (projectEditor) {
+      markup += '<section class="ip-card"><h2>'+(projectEditor.tenDuAn?"Sửa dự án":"Tạo dự án")+'</h2><form id="improvementProjectForm" class="ip-grid">'+
+        text("Tên dự án","title",projectEditor.tenDuAn,180)+person("Phụ trách chính","owner",projectEditor.phuTrach)+
+        day("Ngày bắt đầu","from",projectEditor.ngayBatDau || today)+day("Hạn dự án","due",projectEditor.hanDuAn)+
+        area("Mục tiêu","goal",projectEditor.mucTieu)+actions+'</form></section>';
+    }
+    if (project) {
+      const assigned = tasks.filter(task=>task.duAnId===project.id);
+      markup += '<section class="ip-card"><h2>'+esc(project.tenDuAn)+'</h2><p class="ip-text">'+esc(project.mucTieu)+'</p>'+
+        '<div class="ip-actions"><button type="button" data-edit-project>Sửa dự án</button>'+
+        (project.trangThai!=="Đã đóng" ? '<button type="button" class="primary" data-new-task>Giao đầu việc</button><button type="button" data-close-project>Đóng dự án</button>' : '')+'</div>'+
+        (assigned.length ? table(["Đầu việc","Người thực hiện","Deadline","Trạng thái","Thao tác"],assigned.map(task=>[
+          '<span class="ip-text">'+esc(task.noiDung)+'</span>',name(task.nguoiThucHien),deadline(task.hanCongViec,project.trangThai!=="Đã đóng" && taskLate(task)),
+          esc(task.trangThai),project.trangThai!=="Đã đóng" ? '<button type="button" data-edit-task="'+esc(task.id)+'">Sửa</button>' : ""
+        ])) : '<p>Chưa giao đầu việc.</p>')+'</section>';
+    }
+    if (taskEditor && project) {
+      markup += '<section class="ip-card"><h2>'+(taskEditor.noiDung?"Sửa đầu việc":"Giao đầu việc")+'</h2><form id="improvementTaskForm" class="ip-grid">'+
+        person("Người thực hiện","assignee",taskEditor.nguoiThucHien)+day("Hạn đầu việc","due",taskEditor.hanCongViec || project.hanDuAn)+
+        area("Nội dung công việc","text",taskEditor.noiDung)+actions+'</form></section>';
+    }
+    root.innerHTML = markup;
+    function bind(id,action,extra) {
+      const form = $(id);
+      if (!form) return;
+      form.onsubmit = event => {
+        event.preventDefault();
+        submit(action,{...Object.fromEntries(new FormData(form)),...extra},form.querySelector("[type=submit]"));
+      };
+    }
+    if (projectEditor) bind("improvementProjectForm","saveProject",{id:projectEditor.id});
+    if (taskEditor && project) bind("improvementTaskForm","saveTask",{id:taskEditor.id,project:project.id});
+  }
+  async function submit(action,values,button) {
+    if (saving) return;
+    const id = generation;
+    saving = button.disabled = true;
+    $("pageError").hidden = true;
+    try {
+      await request(action,values);
+      if (id !== generation) return;
+      if (action === "saveProject") projectId = values.id;
+      projectEditor = taskEditor = null;
+      await reload();
+    } catch (error) {
+      if (id === generation) onError(error);
+    } finally {
+      saving = button.disabled = false;
+    }
+  }
+  root.onclick = event => {
+    const button = event.target.closest("button");
+    if (!button || saving || button.type==="submit") return;
+    if (button.dataset.project) {
+      projectId = button.dataset.project;
+      projectEditor = taskEditor = null;
+      selectView("list");
+    } else if (button.hasAttribute("data-new-project")) {
+      projectEditor = {id:crypto.randomUUID()};
+      taskEditor = null;
+    } else if (button.hasAttribute("data-edit-project")) {
+      projectEditor = data.projects.find(item=>item.id===projectId);
+      taskEditor = null;
+    } else if (button.hasAttribute("data-new-task")) {
+      taskEditor = {id:crypto.randomUUID()};
+      projectEditor = null;
+    } else if (button.dataset.editTask) {
+      taskEditor = data.tasks.find(item=>item.id===button.dataset.editTask);
+      projectEditor = null;
+    } else if (button.hasAttribute("data-cancel-editor")) {
+      projectEditor = taskEditor = null;
+    } else if (button.hasAttribute("data-close-project")) {
+      if (window.confirm("Đóng dự án này?")) submit("closeProject",{id:projectId},button);
+      return;
+    } else return;
+    render();
+    root.querySelector("form")?.scrollIntoView({block:"nearest"});
+  };
+  return {open,close,reload,active:()=>!!view};
+})();
+</script>

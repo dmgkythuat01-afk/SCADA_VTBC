@@ -99,6 +99,7 @@
       $("pageError").hidden = false;
     }
     function showLogin() {
+      ImprovementProjects.close();
       AdminTeamPlans.clearCache();
       AdminTeamPlans.close();
       S.token = "";
@@ -289,6 +290,7 @@
       $("tableHint").textContent = "Danh mục dùng chung · " + spec().label;
     }
     function render() {
+      ImprovementProjects.close();
       AdminTeamPlans.close();
       navigation();
       $("pageTitle").textContent = spec().label;
@@ -840,13 +842,26 @@
       renderTable();
     };
     $("add").onclick = () => openEditor();
-    $("reload").onclick = () => AdminTeamPlans.active() ? AdminTeamPlans.reload() : load();
+    $("reload").onclick = () => {
+      if (ImprovementProjects.active()) return ImprovementProjects.reload();
+      return AdminTeamPlans.active() ? AdminTeamPlans.reload() : load();
+    };
+    $("improvementNav").onclick = event => {
+      const button = event.target.closest("[data-improvement]");
+      if (!button || S.busy || S.loading || !S.token) return;
+      AdminTeamPlans.close();
+      $("navigation").querySelector(".active")?.classList.remove("active");
+      $("dataEntryPanel").hidden = true;
+      ImprovementProjects.open(button.dataset.improvement,
+        (action,payload = {}) => rpc("improvementAdmin",S.token,action,payload),pageError);
+    };
     $("planNav").onclick = e => {
       const button = e.target.closest("[data-plan]");
       if (!button || S.busy || S.loading || !S.token) return;
       openTeamPlan(button.dataset.plan);
     };
     function openTeamPlan(view) {
+      ImprovementProjects.close();
       $("planNav").closest("details").open = true;
       $("navigation").querySelector(".active")?.classList.remove("active");
       AdminTeamPlans.open(view, filters => rpc("adminTeamPlansReport", S.token, filters),

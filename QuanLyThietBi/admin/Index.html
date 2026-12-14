@@ -62,6 +62,14 @@
             <button type="button" data-plan="week">Kế hoạch tuần</button>
           </nav>
         </details>
+        <details class="nav-group">
+          <summary>◇ <b>Dự án Cải tiến</b><span>⌄</span></summary>
+          <nav id="improvementNav" aria-label="Dự án Cải tiến">
+            <button type="button" data-improvement="overview">Tổng quan dự án</button>
+            <button type="button" data-improvement="list">Danh sách dự án</button>
+            <button type="button" data-improvement="reports">Báo cáo và hình ảnh</button>
+          </nav>
+        </details>
         <div class="sidebar-bottom">
           <span class="connection-dot"></span> Dữ liệu Google Sheets
           <div id="currentUser"></div>
@@ -124,6 +132,7 @@
           <p id="relationHint" class="relation-hint"></p>
         </div>
         <section id="planReport" hidden aria-label="Báo cáo kế hoạch"></section>
+        <section id="improvementPanel" hidden aria-label="Dự án Cải tiến"></section>
       </main>
     </div>
     <dialog id="editor">
@@ -182,6 +191,7 @@
     <div id="toast" class="toast" hidden role="status"></div>
     <?!= HtmlService.createHtmlOutputFromFile('AdminDailyPlanPrint').getContent(); ?>
     <?!= HtmlService.createHtmlOutputFromFile('AdminTeamPlans').getContent(); ?>
+    <?!= HtmlService.createHtmlOutputFromFile('ImprovementProjectsView').getContent(); ?>
     <?!= HtmlService.createHtmlOutputFromFile('Client').getContent(); ?>
   </body>
 </html>
