@@ -102,8 +102,7 @@ const AdminDailyPlanPrint = (() => {
         (job.lucTao?'<small><strong class="daily-check">✓ Đã xác nhận</strong><br>'+stamp(job.lucTao)+'</small>':"")+
         '</td><td class="daily-mark">'+tick(job,true)+'</td><td class="daily-mark">'+tick(job,false)+
         '</td><td></td><td>'+
-        (job.trangThai === "Hủy kế hoạch" ? '<strong class="daily-no">Hủy kế hoạch</strong>'+when(job) :
-          !job.trangThai ? '<small>Chưa đánh giá</small>' : "")+
+        (job.trangThai === "Hủy kế hoạch" ? '<strong class="daily-no">Hủy kế hoạch</strong>'+when(job) : "")+
         (job.ghiChu?'<small>'+esc(job.ghiChu)+'</small>':"")+field("note:"+job.maViec,"Ghi chú công việc")+'</td></tr>';
     }).join("");
     numbers.clear();
