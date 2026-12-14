@@ -429,7 +429,6 @@
           ? [
               ["tickets", "Tất cả phiếu", "tickets"],
               ["assigned", "Giao cho tôi", "assigned"],
-              ["results", "Kết quả", "check"],
             ]
           : [
               [
@@ -618,7 +617,7 @@
       if (M.page === "assigned") {
         const lists = MobilePreapproval.assignedLists(rows,M.data.user);
         const section = (kind,title,list,hint) => '<section class="m-card m-assignment-list" data-assignment-kind="'+kind+'"><div class="m-section-head"><h2>'+title+'</h2><span class="m-hint">'+list.length+' phiếu</span></div><p class="m-hint">'+hint+'</p>'+(list.length ? grouped(list) : empty('Chưa có phiếu phù hợp','Thử đổi bộ lọc ngày hoặc bộ lọc trạng thái.'))+'</section>';
-        $("mobileTicketGroups").innerHTML = section('initial','Phân công ban đầu cho tôi',lists.initial,'Mở phiếu chờ phân công để chọn người thực hiện; các phiếu đã phân công vẫn ở đây để theo dõi.') + section('worker','Giao cho tôi',lists.worker,'Các phiếu bạn được chọn trực tiếp thực hiện: lập biện pháp và bàn giao sau khi được duyệt.');
+        $("mobileTicketGroups").innerHTML = section('initial','Phân công ban đầu cho tôi',lists.initial,'Mở phiếu chờ phân công để chọn người thực hiện; các phiếu đã phân công vẫn ở đây để theo dõi.') + section('worker','Giao cho tôi',lists.worker,'Các phiếu bạn được chọn trực tiếp thực hiện: lập biện pháp và bàn giao sau khi được duyệt.') + technicalResults();
       } else {
         $("mobileTicketGroups").innerHTML = rows.length ? grouped(rows) : empty('Không có phiếu phù hợp','Thử đổi bộ lọc hoặc tải lại dữ liệu.');
       }
@@ -692,12 +691,14 @@
             : empty("Chưa có lịch sử phê duyệt"));
         return;
       }
+    }
+    function technicalResults() {
+      const visibleIds = dateIds();
       const reports = M.data.reports
         .filter((d) => visibleIds.has(d.requestId))
         .filter((d) => d.createdBy === M.data.user.email)
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-      $("mobileContent").innerHTML =
-        '<h1 class="m-title">Kết quả của tôi</h1><p class="m-subtitle">Giữ lại từng lần báo cáo, phản hồi và các bản nháp bạn đang soạn.</p>' +
+      return '<section class="m-card m-assignment-list"><div class="m-section-head"><h2>K\u1EBFt qu\u1EA3</h2></div>' +
         (reports.length
           ? reports
               .map((d) => {
@@ -726,7 +727,7 @@
           : empty(
               "Chưa có báo cáo",
               "Mở một phiếu yêu cầu để nhận xử lý và gửi kết quả.",
-            ));
+            )) + "</section>";
     }
     function assetName(id) {
       return M.data.assets.find((a) => a.id === id)?.name || "";
