@@ -1,5 +1,5 @@
 const IMPROVEMENT_SHEETS = {
-  DuAnCaiTien:["id","tenDuAn","mucTieu","phuTrach","ngayBatDau","hanDuAn","trangThai","nguoiTao","lucTao"],
+  DuAnCaiTien:["id","tenDuAn","mucTieu","phuTrach","ngayBatDau","hanDuAn","trangThai","nguoiTao","lucTao","tenXuong"],
   DuAnCongViec:["id","duAnId","noiDung","nguoiThucHien","hanCongViec","trangThai","nguoiTao","lucTao","lucHoanThanh"],
   DuAnBaoCao:["id","duAnId","congViecId","noiDung","vuongMac","ketQua","nguoiGui","lucGui"],
   DuAnAnhBaoCao:["id","baoCaoId","driveFileId","tenAnh","chuThich","nguoiTai","lucTai"],
@@ -15,11 +15,21 @@ function improvementAdmin(token, action, input) {
     const book = adminWorkbook_(), sheets = {};
     for (const [name,headers] of Object.entries(IMPROVEMENT_SHEETS)) {
       const sheet = book.getSheetByName(name) || book.insertSheet(name);
+      if (name === "DuAnCaiTien" && sheet.getMaxColumns() < headers.length) {
+        const count = sheet.getMaxColumns();
+        sheet.insertColumnsAfter(count,headers.length-count);
+      }
       if (!sheet.getLastRow()) {
         sheet.getRange(1,1,1,headers.length).setValues([headers]).setFontWeight("bold");
         sheet.setFrozenRows(1);
       } else {
         const actual = sheet.getRange(1,1,1,headers.length).getDisplayValues()[0];
+        const last = headers.length-1;
+        if (name === "DuAnCaiTien" && !actual[last] &&
+            headers.slice(0,last).every((key,i) => key === actual[i])) {
+          sheet.getRange(1,last+1).setValue(headers[last]).setFontWeight("bold");
+          actual[last] = headers[last];
+        }
         if (headers.some((key,i) => key !== actual[i])) throw Error("Kiểm tra tiêu đề cột của sheet "+name+".");
       }
       sheets[name] = sheet;
@@ -42,12 +52,15 @@ function improvementAdmin(token, action, input) {
         }
       }
     }
+    const workshops = [...new Set(readAdminRows_("DanhMucXuong")
+      .map(row=>String(row.tenXuong || "").trim()).filter(Boolean))]
+      .sort((a,b)=>a.localeCompare(b,"vi"));
     const projects = read("DuAnCaiTien");
     const tasks = read("DuAnCongViec");
     if (action === "load") return {
       projects,tasks,reports:read("DuAnBaoCao"),photos:read("DuAnAnhBaoCao"),staff:[...staff],
       today:Utilities.formatDate(new Date(),"Asia/Ho_Chi_Minh","yyyy-MM-dd"),
-      staffReady:department >= 0
+      staffReady:department >= 0,workshops
     };
     const p = input || {};
     if (!/^[a-f0-9-]{36}$/i.test(p.id || "")) throw Error("Mã yêu cầu không hợp lệ.");
@@ -74,12 +87,15 @@ function improvementAdmin(token, action, input) {
       if (tasks.some(task => task.duAnId === p.id && (task.hanCongViec < p.from || task.hanCongViec > p.due))) {
         throw Error("Các hạn đầu việc phải nằm trong thời gian dự án.");
       }
+      if (!workshops.includes(p.workshop)) throw Error("Chọn xưởng trong danh mục.");
+      const workshop = p.workshop;
       const values = [content(p.title,180),content(p.goal,2500),person(p.owner),p.from,p.due];
       if (existing) {
         const sheet = sheets.DuAnCaiTien;
         const row = sheet.getRange(2,1,sheet.getLastRow()-1,1).getDisplayValues().findIndex(cell=>cell[0]===p.id)+2;
         sheet.getRange(row,2,1,5).setValues([values.map(value => /^[=+\-@]/.test(value) ? "'"+value : value)]);
-      } else append("DuAnCaiTien",[p.id,...values,"Đang thực hiện",user.username,now]);
+        sheet.getRange(row,10).setNumberFormat("@").setValue(/^[=+\-@]/.test(workshop) ? "'"+workshop : workshop);
+      } else append("DuAnCaiTien",[p.id,...values,"Đang thực hiện",user.username,now,workshop]);
     } else if (action === "saveTask") {
       const project = projects.find(item => item.id === p.project);
       if (!project || project.trangThai === "Đã đóng") throw Error("Chọn dự án đang thực hiện.");

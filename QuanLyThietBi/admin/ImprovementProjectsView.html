@@ -36,13 +36,13 @@
   .ip-filterbar,.ip-record{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ip-filterbar label:first-child,.ip-record>span:first-child{grid-column:1/-1}
 }
-.ip-range{display:grid;grid-template-columns:repeat(2,minmax(0,180px)) auto;align-items:end;gap:12px}
-.ip-range label{display:grid;gap:5px;min-width:0}
+.ip-range{display:grid;grid-template-columns:repeat(2,minmax(0,180px)) minmax(0,220px) auto;align-items:end;gap:12px}
+.ip-range select{min-width:0;width:100%}.ip-range label{display:grid;gap:5px;min-width:0}
 .ip-range .plan-date input[type=date]{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
 .ip-range .plan-date input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
 .ip-range-error{grid-column:1/-1;margin:0;color:#a22b23}
 .ip-range-error:empty{display:none}
-@media(max-width:560px){.ip-range{grid-template-columns:repeat(2,minmax(0,1fr))}.ip-range > button{grid-column:1/-1;justify-self:start}}
+@media(max-width:560px){.ip-range{grid-template-columns:repeat(2,minmax(0,1fr))}.ip-range > button{justify-self:start}}
 </style>
 <script>
 const ImprovementProjects = (() => {
@@ -57,7 +57,9 @@ const ImprovementProjects = (() => {
     rows.map(row=>"<tr>"+row.map(cell).join("")+"</tr>").join("")+"</tbody></table></div>";
   const option = (value,label,selected) => '<option value="'+esc(value)+'"'+(value===selected?" selected":"")+'>'+esc(label)+'</option>';
   let view = "", request, onError, data, generation = 0, projectId = "", projectEditor = null, taskEditor = null, saving = false;
-  let dateRange;
+  let dateRange, workshopFilter = "";
+  const workshopChoices = () => [...new Set([...data.workshops,...data.projects.map(item=>item.tenXuong).filter(Boolean)])]
+    .sort((a,b)=>a.localeCompare(b,"vi"));
   let listSearch = "", listOwner = "", listState = "active", listPage = 0;
   function close() {
     generation++;
@@ -69,6 +71,7 @@ const ImprovementProjects = (() => {
     listState = "active";
     listPage = 0;
     dateRange = null;
+    workshopFilter = "";
     projectEditor = taskEditor = null;
     root.hidden = true;
     root.replaceChildren();
@@ -113,6 +116,8 @@ const ImprovementProjects = (() => {
       '<input type="date" name="'+name+'" value="'+esc(value)+'" required></span></label>';
     root.insertAdjacentHTML("afterbegin",'<form id="ipRange" class="ip-card ip-range">'+
       field("from","Từ ngày",dateRange.from)+field("to","Đến ngày",dateRange.to)+
+      '<label>Xưởng<select name="workshop">'+option("","Tất cả xưởng",workshopFilter)+
+      workshopChoices().map(value=>option(value,value,workshopFilter)).join("")+'</select></label>'+
       '<button type="submit" class="primary">Lọc</button><p class="ip-range-error" role="alert"></p></form>');
     const form = $("ipRange");
     for (const input of [form.elements.from,form.elements.to]) {
@@ -128,6 +133,7 @@ const ImprovementProjects = (() => {
         return;
       }
       dateRange = {from,to};
+      workshopFilter = form.elements.workshop.value;
       projectId = "";
       projectEditor = taskEditor = null;
       listPage = 0;
@@ -139,7 +145,8 @@ const ImprovementProjects = (() => {
     const year = today.slice(0,4);
     dateRange ||= {from:year+"-01-01",to:year+"-12-31"};
     const allProjects = data.projects;
-    const projects = allProjects.filter(item=>item.ngayBatDau <= dateRange.to && item.hanDuAn >= dateRange.from);
+    const workshopProjects = allProjects.filter(item=>!workshopFilter || item.tenXuong===workshopFilter);
+    const projects = workshopProjects.filter(item=>item.ngayBatDau <= dateRange.to && item.hanDuAn >= dateRange.from);
     const projectIds = new Set(projects.map(item=>item.id));
     const periodTasks = tasks.filter(task=>projectIds.has(task.duAnId));
     const staff = new Map(data.staff), name = id => esc(staff.get(id) || id || "—");
@@ -150,7 +157,7 @@ const ImprovementProjects = (() => {
     const projectLink = item => '<button type="button" data-project="'+esc(item.id)+'">'+esc(item.tenDuAn)+'</button>';
     const projectList = projects.map(item=>{
       const assigned = tasks.filter(task=>task.duAnId===item.id);
-      return [projectLink(item),name(item.phuTrach),deadline(item.hanDuAn,projectLate(item)),
+      return [projectLink(item),esc(item.tenXuong || "Chưa chọn xưởng"),name(item.phuTrach),deadline(item.hanDuAn,projectLate(item)),
         assigned.filter(task=>task.trangThai==="Hoàn thành").length+"/"+assigned.length,
         assigned.filter(taskLate).length,esc(item.trangThai)];
     });
@@ -164,20 +171,21 @@ const ImprovementProjects = (() => {
       root.innerHTML = '<div class="ip-grid">'+stats.map(([label,count])=>
         '<section class="ip-card"><h2>'+label+'</h2><strong>'+count+'</strong></section>').join("")+'</div>'+
         '<section class="ip-card"><h2>Tiến độ theo dự án</h2>'+
-        (projects.length ? table(["Dự án","Phụ trách","Deadline","Hoàn thành","Việc quá hạn","Trạng thái"],projectList) : '<p>Chưa có dự án.</p>')+'</section>';
+        (projects.length ? table(["Dự án","Xưởng","Phụ trách","Deadline","Hoàn thành","Việc quá hạn","Trạng thái"],projectList) : '<p>Chưa có dự án.</p>')+'</section>';
       renderRange();
       return;
     }
     if (view === "reports") {
       const formatter = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"});
+      const workshopIds = new Set(workshopProjects.map(item=>item.id));
       const items = reports.filter(item=>{
         const instant = Date.parse(item.lucGui);
-        if (!Number.isFinite(instant) || (project && item.duAnId!==project.id)) return false;
+        if (!Number.isFinite(instant) || (workshopFilter && !workshopIds.has(item.duAnId)) || (project && item.duAnId!==project.id)) return false;
         const day = formatter.format(new Date(instant));
         return day >= dateRange.from && day <= dateRange.to;
       }).sort((a,b)=>b.lucGui.localeCompare(a.lucGui));
       root.innerHTML = '<section class="ip-card"><label>Dự án<select id="improvementReportFilter">'+
-        option("","Tất cả dự án",projectId)+allProjects.map(item=>option(item.id,item.tenDuAn,projectId)).join("")+'</select></label></section>'+
+        option("","Tất cả dự án",projectId)+workshopProjects.map(item=>option(item.id,item.tenDuAn,projectId)).join("")+'</select></label></section>'+
         (items.length ? items.map(item=>{
           const task = tasks.find(row=>row.id===item.congViecId);
           const title = allProjects.find(row=>row.id===item.duAnId)?.tenDuAn || "Báo cáo dự án";
@@ -217,6 +225,8 @@ const ImprovementProjects = (() => {
     }
     if (projectEditor) {
       markup += '<section class="ip-card"><h2>'+(projectEditor.tenDuAn?"Sửa dự án":"Tạo dự án")+'</h2><form id="improvementProjectForm" class="ip-grid">'+
+        '<label>Xưởng<select name="workshop" required>'+option("","Chọn xưởng",projectEditor.tenXuong)+
+        data.workshops.map(value=>option(value,value,projectEditor.tenXuong)).join("")+'</select></label>'+
         text("Tên dự án","title",projectEditor.tenDuAn,180)+person("Phụ trách chính","owner",projectEditor.phuTrach)+
         day("Ngày bắt đầu","from",projectEditor.ngayBatDau || today)+day("Hạn dự án","due",projectEditor.hanDuAn)+
         area("Mục tiêu","goal",projectEditor.mucTieu)+actions+'</form></section>';
@@ -229,7 +239,7 @@ const ImprovementProjects = (() => {
         '<span class="ip-chip'+(projectLate(project)?" ip-chip-late":"")+'">'+
         esc(projectLate(project)?"Quá hạn":project.trangThai)+'</span></div><p class="ip-text">'+esc(project.mucTieu)+'</p>'+
         '<div class="ip-grid">'+
-        [["Phụ trách chính",name(project.phuTrach)],["Hạn dự án",deadline(project.hanDuAn,projectLate(project))],
+        [["Xưởng",esc(project.tenXuong || "Chưa chọn xưởng")],["Phụ trách chính",name(project.phuTrach)],["Hạn dự án",deadline(project.hanDuAn,projectLate(project))],
           ["Đầu việc hoàn thành",completed+"/"+assigned.length],["Đầu việc quá hạn",late]]
           .map(([label,value])=>'<div class="ip-meta-card"><span class="ip-caption">'+label+'</span><strong>'+value+'</strong></div>').join("")+'</div></section>'+
         '<section class="ip-card"><div class="ip-toolbar"><h2>Đầu việc</h2><div class="ip-actions">'+
@@ -272,7 +282,7 @@ const ImprovementProjects = (() => {
           const late = projectLate(item), pct = stats.total ? Math.round(stats.done*100/stats.total) : 0;
           return '<button type="button" class="ip-record" data-project="'+esc(item.id)+'">'+
             '<span><strong>'+esc(item.tenDuAn)+'</strong><br><span class="ip-chip'+(late?" ip-chip-late":"")+'">'+
-            esc(late?"Quá hạn":item.trangThai)+'</span></span>'+
+            esc(late?"Quá hạn":item.trangThai)+'</span><span class="ip-caption">'+esc(item.tenXuong || "Chưa chọn xưởng")+'</span></span>'+
             '<span><span class="ip-caption">Phụ trách</span>'+name(item.phuTrach)+'</span>'+
             '<span><span class="ip-caption">Hạn dự án</span>'+date(item.hanDuAn)+'</span>'+
             '<span><span class="ip-caption">Hoàn thành</span>'+stats.done+'/'+stats.total+
@@ -333,7 +343,7 @@ const ImprovementProjects = (() => {
       projectId = "";
       projectEditor = taskEditor = null;
     } else if (button.hasAttribute("data-new-project")) {
-      projectEditor = {id:crypto.randomUUID()};
+      projectEditor = {id:crypto.randomUUID(),tenXuong:data.workshops.includes(workshopFilter) ? workshopFilter : ""};
       taskEditor = null;
     } else if (button.hasAttribute("data-edit-project")) {
       projectEditor = data.projects.find(item=>item.id===projectId);
