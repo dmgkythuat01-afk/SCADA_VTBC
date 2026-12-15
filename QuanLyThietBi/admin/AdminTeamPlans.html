@@ -26,6 +26,11 @@
 .plan-date-value{padding-right:34px}
 .plan-date::after{content:"";position:absolute;right:11px;top:50%;transform:translateY(-50%);width:12px;height:11px;border:1px solid #526963;border-top-width:3px;border-radius:2px;pointer-events:none}
 .plan-date:focus-within .plan-date-value{outline:2px solid #17643b;outline-offset:1px}
+.plan-row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.plan-row-actions button{white-space:nowrap}
+.plan-job-edit textarea{box-sizing:border-box;width:100%;min-width:190px;min-height:72px}
+.plan-job-message{color:#17643b}
+.plan-job-error{color:#a32626;overflow-wrap:anywhere}
 </style>
 <script>
 const AdminTeamPlans = (() => {
@@ -94,22 +99,24 @@ const AdminTeamPlans = (() => {
     const stamp = Number.isFinite(instant) ? new Date(instant).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}) : time;
     return esc(name || "—")+(stamp?'<span class="plan-small">'+esc(stamp)+'</span>':"");
   }
-  function renderJobs(details,jobs) {
+  function renderJobs(details,jobs,editable) {
     details.innerHTML = '<h2>Chi tiết công việc <span class="plan-small">'+jobs.length+' việc</span></h2>'+
-      (jobs.length ? table(["Kỳ kế hoạch","Phòng / Nhóm","Công việc","Người thực hiện","Kết quả","Người tạo","Người đánh giá"],jobs.map(job=>[
+      (jobs.length ? table(["Kỳ kế hoạch","Phòng / Nhóm","Công việc","Người thực hiện","Kết quả","Người tạo","Người đánh giá",...(editable?["Thao tác"]:[])],jobs.map(job=>[
         job.loai === "week" ? week(job.period)+'<span class="plan-small">'+date(job.period)+' – '+date(shift(job.period,6))+'</span>' : date(job.period),
         esc(job.department)+(job.leader?'<span class="plan-small">'+esc(job.leader)+'</span>':""),
         esc(job.noiDung)+(job.extra?'<span class="plan-small">KH phát sinh</span>':"")+(job.tuNgay!==job.denNgay?'<span class="plan-small">'+date(job.tuNgay)+' – '+date(job.denNgay)+'</span>':""),
         esc(job.people.join(", ")), '<span class="plan-state plan-'+(tones[states.indexOf(state(job))] || "pending")+'">'+esc(state(job))+'</span>'+
           (job.ghiChu?'<span class="plan-small">'+esc(job.ghiChu)+'</span>':""),
-        audit(job.nguoiTao,job.lucTao),audit(job.nguoiDanhGia,job.lucDanhGia)
+        audit(job.nguoiTao,job.lucTao),audit(job.nguoiDanhGia,job.lucDanhGia),
+        ...(editable?['<div class="plan-row-actions"><button type="button" data-plan-job-edit="'+esc(job.maViec)+'">Sửa</button>'+
+          '<button type="button" data-plan-job-delete="'+esc(job.maViec)+'">Xóa</button></div>']:[])
       ])) : '<p>Không có công việc phù hợp với bộ lọc.</p>');
   }
   function dateField(label,name) {
     return '<label>'+label+'<span class="plan-date"><span class="plan-date-value" aria-hidden="true"></span>'+
       '<input name="'+name+'" type="date" required></span></label>';
   }
-  function open(view, request, onError, admin) {
+  function open(view, request, onError, admin, changeJob) {
     mode = view;
     nav.querySelectorAll("button").forEach(button => {
       const active = button.dataset.plan === view;
@@ -183,12 +190,62 @@ const AdminTeamPlans = (() => {
         renderGroups(summary,scoped);
       }
       details.hidden = false;
-      renderJobs(details,jobs);
+      renderJobs(details,jobs,view !== "overview");
       if (printDate) {
         printCard.hidden = false;
         printDate(scoped,...loadedRange.split("/"),fields.department.value);
       }
     }
+    let savingJob = false;
+    const showJobMessage = (message,error = false) => {
+      details.querySelector("[data-plan-job-message]")?.remove();
+      const notice = document.createElement("p");
+      notice.dataset.planJobMessage = "";
+      notice.className = error ? "plan-job-error" : "plan-job-message";
+      notice.setAttribute("role",error ? "alert" : "status");
+      notice.textContent = message;
+      details.prepend(notice);
+    };
+    async function saveJob(job,action,text,button) {
+      if (savingJob) return;
+      savingJob = button.disabled = true;
+      try {
+        const result = await changeJob({action,id:job.maViec,kind:job.loai,expected:job.noiDung,text});
+        clearCache();
+        if (!details.isConnected) return;
+        if (action === "delete") loaded = loaded.filter(item=>item.maViec!==job.maViec);
+        else loaded = loaded.map(item=>item.maViec===job.maViec ? {...item,noiDung:result.text} : item);
+        render();
+        showJobMessage(action === "delete" ? "Đã xóa công việc." : "Đã lưu nội dung công việc.");
+      } catch (error) {
+        if (details.isConnected) showJobMessage(error.message,true);
+      } finally {
+        savingJob = button.disabled = false;
+      }
+    }
+    details.onclick = event => {
+      const button = event.target.closest("[data-plan-job-edit],[data-plan-job-delete]");
+      if (!button || savingJob) return;
+      const job = loaded.find(item=>item.maViec===(button.dataset.planJobEdit || button.dataset.planJobDelete));
+      if (!job) return;
+      if (button.dataset.planJobDelete) {
+        if (window.confirm("Xóa công việc này khỏi kế hoạch?\n"+job.noiDung)) saveJob(job,"delete","",button);
+        return;
+      }
+      const cell = button.closest("tr").cells[2];
+      if (cell.querySelector("textarea")) return;
+      const original = cell.innerHTML;
+      cell.innerHTML = '<form class="plan-job-edit"><textarea name="content" aria-label="Nội dung công việc" maxlength="2000" required>'+
+        esc(job.noiDung)+'</textarea><div class="plan-row-actions"><button class="primary" type="submit">Lưu</button>'+
+        '<button type="button">Hủy</button></div></form>';
+      const editor = cell.querySelector("form");
+      editor.elements.content.focus();
+      editor.querySelector("[type=button]").onclick = () => { if (!savingJob) cell.innerHTML = original; };
+      editor.onsubmit = e => {
+        e.preventDefault();
+        saveJob(job,"edit",editor.elements.content.value,editor.querySelector("[type=submit]"));
+      };
+    };
     async function load(force = false) {
       if (!form.reportValidity()) return;
       const from = fields.from.value, to = fields.to.value;

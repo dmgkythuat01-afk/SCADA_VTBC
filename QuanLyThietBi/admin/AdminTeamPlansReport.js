@@ -16,7 +16,7 @@ function adminTeamPlansReport(token, filters) {
   const jobs = [];
   for (const row of rows) {
     const job = Object.fromEntries(fields.map((field,i) => [field,row[index[i]].trim()]));
-    if (!job.maViec || !["day","week"].includes(job.loai) || (mode !== "overview" && job.loai !== mode) ||
+    if (!job.maViec || job.nhom.startsWith("DELETED:") || !["day","week"].includes(job.loai) || (mode !== "overview" && job.loai !== mode) ||
         !valid(job.tuNgay) || !valid(job.denNgay)) continue;
     const start = new Date(job.tuNgay), end = new Date(job.denNgay);
     if (job.loai === "week") {
@@ -47,4 +47,44 @@ function adminTeamPlansReport(token, filters) {
     }
   }
   return jobs.sort((a,b) => b.period.localeCompare(a.period) || a.department.localeCompare(b.department,"vi"));
+}
+
+function adminTeamPlanChange(token, change) {
+  adminBeginRequest_();
+  requireAdminSession_(token);
+  const {action,id,kind,expected,text} = change || {};
+  if (!["edit","delete"].includes(action) || !["day","week"].includes(kind) ||
+      typeof id !== "string" || !id || typeof expected !== "string") {
+    throw Error("Yêu cầu cập nhật không hợp lệ.");
+  }
+  const content = typeof text === "string" ? text.trim() : "";
+  if (action === "edit" && (!content || content.length > 2000)) {
+    throw Error("Nội dung công việc phải có từ 1 đến 2.000 ký tự.");
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sheet = adminWorkbook_().getSheetByName("KeHoachNhom");
+    if (!sheet) throw Error("Không tìm thấy sheet KeHoachNhom.");
+    const [headers,...rows] = sheet.getDataRange().getDisplayValues();
+    const cols = ["maViec","loai","nhom","noiDung"].map(key=>headers.indexOf(key));
+    if (cols.includes(-1)) throw Error("Sheet KeHoachNhom thiếu cột cập nhật.");
+    const [idCol,kindCol,groupCol,textCol] = cols;
+    const index = rows.findIndex(row=>row[idCol]===id && row[kindCol]===kind);
+    const row = rows[index];
+    if (!row || row[groupCol].startsWith("DELETED:") || row[textCol].trim() !== expected) {
+      throw Error("Công việc đã thay đổi. Hãy tải lại danh sách.");
+    }
+    if (action === "edit") {
+      sheet.getRange(index+2,textCol+1).setNumberFormat("@")
+        .setValue(/^[=+@'-]/.test(content) ? "'"+content : content);
+    } else {
+      // Preserve the row and avoid shifting row indexes during mobile reviews.
+      sheet.getRange(index+2,groupCol+1).setValue("DELETED:"+row[groupCol]);
+    }
+    SpreadsheetApp.flush();
+    return {text:content};
+  } finally {
+    lock.releaseLock();
+  }
 }

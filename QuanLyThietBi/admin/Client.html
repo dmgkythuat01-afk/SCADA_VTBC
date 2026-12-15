@@ -865,7 +865,8 @@
       $("planNav").closest("details").open = true;
       $("navigation").querySelector(".active")?.classList.remove("active");
       AdminTeamPlans.open(view, filters => rpc("adminTeamPlansReport", S.token, filters),
-        pageError, S.data.user.name || S.data.user.username);
+        pageError, S.data.user.name || S.data.user.username,
+        change => rpc("adminTeamPlanChange", S.token, change));
     }
     $("editorForm").onchange = editorChange;
     $("editorForm").onsubmit = save;
