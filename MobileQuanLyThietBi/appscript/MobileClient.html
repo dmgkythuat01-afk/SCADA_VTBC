@@ -264,7 +264,7 @@
     }
     function renderDateFilter() {
       const container = $("mobileDateFilter");
-      container.hidden = ["create", "account", "detail", "teamPlans"].includes(M.page);
+      container.hidden = ["create", "account", "detail", "teamPlans", "projects"].includes(M.page);
       if (container.hidden) return;
       container.innerHTML =
         '<form id="mobileDateForm"><div class="m-date-toolbar"><strong>Ngày tạo phiếu</strong><div class="m-date-actions"><button class="m-primary" type="submit">Lọc</button><button id="mobileDateReset" type="button" aria-label="7 ngày gần nhất" title="7 ngày gần nhất">7 ngày</button></div></div><div class="m-date-fields">' +
@@ -448,6 +448,7 @@
             ];
       items.push(["maintenance", "Bảo dưỡng", "check"]);
       items.push(["teamPlans", "Kế hoạch", "check"]);
+      items.push(["projects", "Dự án", "assigned"]);
       $("mobileNav").innerHTML = items
         .map(
           ([page, label, icon]) =>
@@ -476,6 +477,14 @@
       $("mobileContent").dataset.page = M.page;
       renderDateFilter();
       nav();
+      if (M.page === "projects") {
+        TeamPlans.close();
+        const content = $("mobileContent");
+        if (!content.querySelector(".mp-shell")) MobileImprovement.open(content,
+          (action,payload) => rpc("improvementMobile",M.token,action,payload));
+        return;
+      }
+      MobileImprovement.close();
       if (M.page === "teamPlans") {
         const content = $("mobileContent");
         if (!content.querySelector(".tp")) TeamPlans.open(content, (action, payload) => rpc("teamPlansApi", M.token, action, payload));
@@ -1585,6 +1594,7 @@
     }
     function showLogin() {
       TeamPlans.reset();
+      MobileImprovement.reset();
       PlannedMaintenance.reset();
       MaintenancePlanBook.reset();
       $("mobileContent").textContent = "";
@@ -1675,6 +1685,7 @@
     $("mobileRefresh").onclick = () => {
       if (M.busy) return;
       if (M.page === "teamPlans") { TeamPlans.refresh(); return; }
+      if (M.page === "projects") { MobileImprovement.reload(); return; }
       if (M.page === "maintenance") { PlannedMaintenance.load(); return; }
       M.nextSnapshot = null;
       load().catch(error);

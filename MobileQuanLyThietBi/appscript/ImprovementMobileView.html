@@ -1,0 +1,202 @@
+<style>
+.mp-shell{display:grid;gap:12px;min-width:0}
+.mp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mp-tabs button{border:1px solid #d9e7dd;border-radius:9px;background:white;padding:9px 5px;line-height:1.25;color:#245849}
+.mp-tabs button[aria-pressed=true]{background:#146c54;color:white;border-color:#146c54}
+.mp-card{padding:13px;border:1px solid #dce8e1;border-radius:12px;background:white;min-width:0;overflow-wrap:anywhere}
+.mp-card h2,.mp-card h3{margin:0 0 6px}
+.mp-card p{margin:7px 0}
+.mp-card summary{cursor:pointer;color:#176349;font-weight:650}
+.mp-list,.mp-form{display:grid;gap:10px}
+.mp-meta{color:#4b665c;font-size:.87rem}
+.mp-late{color:#a32422;font-weight:700}
+.mp-text{white-space:pre-wrap}
+.mp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
+.mp-report{border-top:1px solid #dce8e1;padding-top:9px}
+.mp-form label{display:grid;gap:5px;min-width:0}
+.mp-form textarea,.mp-form select,.mp-form input{width:100%;box-sizing:border-box}
+.mp-photo{display:block;max-width:100%;height:auto;margin:8px 0;border-radius:8px}
+</style>
+<script>
+const MobileImprovement = (() => {
+  const tabs = {tasks:"Việc của tôi",owned:"Dự án tôi phụ trách",reminders:"Nhắc hạn"};
+  const states = ["Chưa bắt đầu","Đang làm","Tạm dừng","Hoàn thành"];
+  const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const date = value => value ? value.split("-").reverse().join("/") : "—";
+  const time = value => value ? esc(new Date(value).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})) : "";
+  let root, rpc, data, active = false, tab = "tasks", generation = 0, editor = null, busy = false;
+  function close() { active = false; generation++; editor = null; busy = false; }
+  function reset() { close(); data = null; tab = "tasks"; }
+  function open(container,request) {
+    root = container;
+    rpc = request;
+    active = true;
+    if (data) render();
+    else reload();
+  }
+  async function reload() {
+    const current = ++generation;
+    root.innerHTML = '<p class="mp-card" role="status">Đang tải dự án…</p>';
+    try {
+      const snapshot = await rpc("load");
+      if (current !== generation || !active) return;
+      data = snapshot;
+      render();
+    } catch (error) {
+      if (current !== generation || !active) return;
+      root.textContent = error.message;
+    }
+  }
+  function render() {
+    const {projects,tasks,reports,photos,today} = data;
+    const names = new Map(data.staff);
+    const projectById = new Map(projects.map(project=>[project.id,project]));
+    const deadline = (value,late) => '<span class="'+(late?"mp-late":"")+'">'+date(value)+(late?" · Quá hạn":"")+'</span>';
+    const taskLate = task => task.trangThai!=="Hoàn thành" && task.hanCongViec < today &&
+      projectById.get(task.duAnId)?.trangThai!=="Đã đóng";
+    const taskList = tasks.slice().sort((a,b)=>Number(taskLate(b))-Number(taskLate(a)) ||
+      Number(a.trangThai==="Hoàn thành")-Number(b.trangThai==="Hoàn thành") || a.hanCongViec.localeCompare(b.hanCongViec));
+    const history = (projectId,taskId) => {
+      const rows = reports.filter(report=>report.duAnId===projectId && (!taskId || report.congViecId===taskId))
+        .sort((a,b)=>b.lucGui.localeCompare(a.lucGui));
+      return '<details><summary>Báo cáo ('+rows.length+')</summary>'+rows.map(report=>
+        '<article class="mp-report"><b>'+esc(names.get(report.nguoiGui) || report.nguoiGui)+'</b>'+
+        '<p class="mp-meta">'+time(report.lucGui)+(report.ketQua ? ' · '+esc(report.ketQua) : '')+'</p>'+
+        '<p class="mp-text">'+esc(report.noiDung)+'</p>'+
+        (report.vuongMac ? '<p class="mp-text"><b>Vướng mắc</b> '+esc(report.vuongMac)+'</p>' : '')+
+        '<div class="mp-actions">'+photos.filter(photo=>photo.baoCaoId===report.id).map(photo=>
+          '<button type="button" class="m-secondary" data-mp-photo="'+esc(photo.id)+'">'+esc(photo.tenAnh || "Xem ảnh")+'</button>'
+        ).join("")+'</div></article>').join("")+(rows.length?"":"<p>Chưa có báo cáo.</p>")+'</details>';
+    };
+    const taskCard = task => {
+      const project = projectById.get(task.duAnId);
+      if (!project) return "";
+      return '<article class="mp-card"><h3>'+esc(task.noiDung)+'</h3><p class="mp-meta">'+esc(project.tenDuAn)+
+        (project.tenXuong ? ' · '+esc(project.tenXuong) : '')+'</p><p>Hạn: '+deadline(task.hanCongViec,taskLate(task))+
+        ' · '+esc(task.trangThai)+'</p>'+
+        (task.mine && project.trangThai!=="Đã đóng" ? '<div class="mp-actions"><button type="button" class="m-primary" data-mp-task="'+esc(task.id)+'">Cập nhật</button></div>' : '')+
+        history(project.id,task.id)+'</article>';
+    };
+    let content = "";
+    if (tab === "tasks") {
+      content = taskList.filter(task=>task.mine).map(taskCard).join("") || '<p class="mp-card">Chưa có đầu việc được giao.</p>';
+    } else if (tab === "owned") {
+      content = projects.filter(project=>project.mine).map(project=>{
+        const assigned = taskList.filter(task=>task.duAnId===project.id);
+        const done = assigned.filter(task=>task.trangThai==="Hoàn thành").length;
+        const late = assigned.filter(taskLate).length;
+        return '<article class="mp-card"><h2>'+esc(project.tenDuAn)+'</h2>'+
+          (project.tenXuong ? '<p class="mp-meta">'+esc(project.tenXuong)+'</p>' : '')+
+          '<p class="mp-text">'+esc(project.mucTieu)+'</p><p>Hạn: '+deadline(project.hanDuAn,project.trangThai!=="Đã đóng" && project.hanDuAn<today)+
+          ' · '+esc(project.trangThai)+'</p><p><b>'+done+'/'+assigned.length+' đầu việc hoàn thành</b>'+(late?' · '+late+' quá hạn':'')+'</p>'+
+          (project.trangThai!=="Đã đóng" ? '<div class="mp-actions"><button type="button" class="m-primary" data-mp-project="'+esc(project.id)+'">Báo cáo dự án</button></div>' : '')+
+          '<details><summary>Đầu việc ('+assigned.length+')</summary><div class="mp-list">'+assigned.map(task=>
+            '<div class="mp-report"><b>'+esc(task.noiDung)+'</b><p class="mp-meta">'+esc(names.get(task.nguoiThucHien) || task.nguoiThucHien)+
+            ' · '+date(task.hanCongViec)+' · '+esc(task.trangThai)+'</p></div>').join("")+'</div></details>'+
+          history(project.id,"")+'</article>';
+      }).join("") || '<p class="mp-card">Bạn chưa phụ trách dự án nào.</p>';
+    } else {
+      const remaining = due => Math.round((Date.parse(due)-Date.parse(today))/86400000);
+      const reminders = [
+        ...projects.filter(project=>project.mine && project.trangThai!=="Đã đóng")
+          .map(project=>({title:project.tenDuAn,type:"Dự án",due:project.hanDuAn})),
+        ...tasks.filter(task=>task.mine && task.trangThai!=="Hoàn thành" && projectById.get(task.duAnId)?.trangThai!=="Đã đóng")
+          .map(task=>({title:task.noiDung,type:"Đầu việc",due:task.hanCongViec}))
+      ].filter(item=>remaining(item.due)<=7).sort((a,b)=>a.due.localeCompare(b.due));
+      content = reminders.map(item=>{
+        const days = remaining(item.due);
+        const label = days<0 ? "Quá hạn "+(-days)+" ngày" : days===0 ? "Đến hạn hôm nay" : "Còn "+days+" ngày";
+        const checkpoint = [7,3,1].includes(days) ? '<p class="mp-meta">Mốc nhắc hạn '+days+' ngày</p>' : "";
+        return '<article class="mp-card"><p class="mp-meta">'+item.type+' · '+date(item.due)+'</p><h3>'+esc(item.title)+'</h3>'+
+          '<p class="'+(days<0?"mp-late":"")+'">'+label+'</p>'+checkpoint+'</article>';
+      }).join("") || '<p class="mp-card">Chưa có mục sắp đến hạn hoặc quá hạn.</p>';
+    }
+    const task = editor?.taskId ? tasks.find(row=>row.id===editor.taskId) : null;
+    const editMarkup = editor ? '<section class="mp-card"><h2>'+ (task ? "Cập nhật đầu việc" : "Báo cáo dự án")+'</h2>'+
+      '<p class="mp-text">'+esc(task?.noiDung || projectById.get(editor.projectId)?.tenDuAn)+'</p>'+
+      '<form class="mp-form">'+(task ? '<label>Trạng thái<select name="status">'+states.map(state=>
+        '<option'+(state===task.trangThai?" selected":"")+'>'+state+'</option>').join("")+'</select></label>' : '')+
+      '<label>Nội dung báo cáo<textarea rows="3" name="description" maxlength="2500" required></textarea></label>'+
+      '<label>Vướng mắc<textarea rows="2" name="blockers" maxlength="2000"></textarea></label>'+
+      '<label>Ảnh báo cáo<input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple></label>'+
+      '<label>Chụp ảnh<input type="file" name="camera" accept="image/*" capture="environment"></label>'+
+      '<p class="mp-meta">Tối đa 5 ảnh. Tổng dung lượng tối đa 8 MB.</p>'+
+      '<p class="mp-form-error mp-late" role="alert"></p>'+
+      '<div class="mp-actions"><button type="submit" class="m-primary">Gửi báo cáo</button>'+
+      '<button type="button" class="m-secondary" data-mp-cancel>Hủy</button></div></form></section>' : "";
+    root.innerHTML = '<section class="mp-shell"><h1 class="m-title">Dự án</h1><div class="mp-tabs" aria-label="Dự án">'+
+      Object.entries(tabs).map(([key,label])=>'<button type="button" data-mp-tab="'+key+'" aria-pressed="'+(key===tab)+'">'+label+'</button>').join("")+
+      '</div>'+editMarkup+'<div class="mp-list">'+content+'</div></section>';
+    const form = root.querySelector(".mp-form");
+    if (form) form.onsubmit = event => { event.preventDefault(); submit(form); };
+    root.querySelector(".mp-shell").onclick = async event=>{
+      const button = event.target.closest("button");
+      if (!button || busy) return;
+      if (button.dataset.mpTab) {
+        tab = button.dataset.mpTab;
+        editor = null;
+        render();
+      } else if (button.dataset.mpTask || button.dataset.mpProject) {
+        const item = tasks.find(row=>row.id===button.dataset.mpTask);
+        editor = {id:crypto.randomUUID(),projectId:item?.duAnId || button.dataset.mpProject,taskId:item?.id || ""};
+        render();
+        root.querySelector(".mp-form")?.scrollIntoView({block:"nearest"});
+      } else if (button.hasAttribute("data-mp-cancel")) {
+        editor = null;
+        render();
+      } else if (button.dataset.mpPhoto) {
+        const stamp = generation;
+        button.disabled = true;
+        try {
+          const value = await rpc("photo",{id:button.dataset.mpPhoto});
+          if (stamp !== generation || !button.isConnected) return;
+          const image = document.createElement("img");
+          image.className = "mp-photo";
+          image.alt = button.textContent;
+          image.src = value;
+          button.parentElement.after(image);
+          button.remove();
+        } catch (error) {
+          if (button.isConnected) {
+            button.disabled = false;
+            const message = document.createElement("p");
+            message.textContent = error.message;
+            button.after(message);
+          }
+        }
+      }
+    };
+  }
+  async function submit(form) {
+    if (busy || !editor) return;
+    const current = generation, button = form.querySelector('[type="submit"]'), status = form.querySelector('[role="alert"]');
+    const values = new FormData(form);
+    const files = [...form.elements.photos.files,...form.elements.camera.files];
+    status.textContent = "";
+    if (files.length>5 || files.reduce((sum,file)=>sum+file.size,0)>8*1024*1024) {
+      status.textContent = "Chọn tối đa 5 ảnh và tổng dung lượng tối đa 8 MB.";
+      return;
+    }
+    busy = button.disabled = true;
+    try {
+      const images = await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+        const reader = new FileReader();
+        reader.onload = () => resolve({name:file.name,data:reader.result});
+        reader.onerror = () => reject(Error("Không đọc được ảnh "+file.name));
+        reader.readAsDataURL(file);
+      })));
+      if (current !== generation) return;
+      await rpc("report",{...editor,description:values.get("description"),blockers:values.get("blockers"),status:values.get("status"),files:images});
+      if (current !== generation) return;
+      editor = null;
+      busy = false;
+      await reload();
+    } catch (error) {
+      if (current === generation) status.textContent = error.message;
+    } finally {
+      if (current === generation) busy = button.disabled = false;
+    }
+  }
+  return {open,close,reset,reload};
+})();
+</script>
