@@ -12,6 +12,8 @@
 .mp-late{color:#a32422;font-weight:700}
 .mp-text{white-space:pre-wrap}
 .mp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
+.mp-card-action{margin-block:14px;padding-block:2px}
+.mp-card-action .m-primary{min-height:44px;padding-inline:18px;border-radius:10px}
 .mp-report{border-top:1px solid #dce8e1;padding-top:9px}
 .mp-form label{display:grid;gap:5px;min-width:0}
 .mp-form textarea,.mp-form select,.mp-form input{width:100%;box-sizing:border-box}
@@ -74,7 +76,7 @@ const MobileImprovement = (() => {
       return '<article class="mp-card"><h3>'+esc(task.noiDung)+'</h3><p class="mp-meta">'+esc(project.tenDuAn)+
         (project.tenXuong ? ' · '+esc(project.tenXuong) : '')+'</p><p>Hạn: '+deadline(task.hanCongViec,taskLate(task))+
         ' · '+esc(task.trangThai)+'</p>'+
-        (task.mine && project.trangThai!=="Đã đóng" ? '<div class="mp-actions"><button type="button" class="m-primary" data-mp-task="'+esc(task.id)+'">Cập nhật</button></div>' : '')+
+        (task.mine && project.trangThai!=="Đã đóng" ? '<div class="mp-actions mp-card-action"><button type="button" class="m-primary" data-mp-task="'+esc(task.id)+'">Cập nhật</button></div>' : '')+
         history(project.id,task.id)+'</article>';
     };
     let content = "";
@@ -89,7 +91,7 @@ const MobileImprovement = (() => {
           (project.tenXuong ? '<p class="mp-meta">'+esc(project.tenXuong)+'</p>' : '')+
           '<p class="mp-text">'+esc(project.mucTieu)+'</p><p>Hạn: '+deadline(project.hanDuAn,project.trangThai!=="Đã đóng" && project.hanDuAn<today)+
           ' · '+esc(project.trangThai)+'</p><p><b>'+done+'/'+assigned.length+' đầu việc hoàn thành</b>'+(late?' · '+late+' quá hạn':'')+'</p>'+
-          (project.trangThai!=="Đã đóng" ? '<div class="mp-actions"><button type="button" class="m-primary" data-mp-project="'+esc(project.id)+'">Báo cáo dự án</button></div>' : '')+
+          (project.trangThai!=="Đã đóng" ? '<div class="mp-actions mp-card-action"><button type="button" class="m-primary" data-mp-project="'+esc(project.id)+'">Báo cáo dự án</button></div>' : '')+
           '<details><summary>Đầu việc ('+assigned.length+')</summary><div class="mp-list">'+assigned.map(task=>
             '<div class="mp-report"><b>'+esc(task.noiDung)+'</b><p class="mp-meta">'+esc(names.get(task.nguoiThucHien) || task.nguoiThucHien)+
             ' · '+date(task.hanCongViec)+' · '+esc(task.trangThai)+'</p></div>').join("")+'</div></details>'+
