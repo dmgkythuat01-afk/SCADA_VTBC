@@ -47,6 +47,9 @@
 .ip-range-error{grid-column:1/-1;margin:0;color:#a22b23}
 .ip-range-error:empty{display:none}
 @media(max-width:560px){.ip-range{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ip-project-form{grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) repeat(3,minmax(0,1fr))}
+@media(max-width:1050px){.ip-project-form{grid-template-columns:repeat(3,minmax(0,1fr))}.ip-project-form label:has(input[name="title"]){grid-column:span 2}}
+@media(max-width:520px){.ip-project-form{grid-template-columns:minmax(0,1fr)}.ip-project-form label:has(input[name="title"]){grid-column:auto}}
 </style>
 <script>
 const ImprovementProjects = (() => {
@@ -228,7 +231,7 @@ const ImprovementProjects = (() => {
       markup = '<div><button type="button" data-project-back>← Danh sách dự án</button></div>';
     }
     if (projectEditor) {
-      markup += '<section class="ip-card"><h2>'+(projectEditor.tenDuAn?"Sửa dự án":"Tạo dự án")+'</h2><form id="improvementProjectForm" class="ip-grid">'+
+      markup += '<section class="ip-card"><h2>'+(projectEditor.tenDuAn?"Sửa dự án":"Tạo dự án")+'</h2><form id="improvementProjectForm" class="ip-grid ip-project-form">'+
         '<label>Xưởng<select name="workshop" required>'+option("","Chọn xưởng",projectEditor.tenXuong)+
         data.workshops.map(value=>option(value,value,projectEditor.tenXuong)).join("")+'</select></label>'+
         text("Tên dự án","title",projectEditor.tenDuAn,180)+person("Phụ trách chính","owner",projectEditor.phuTrach)+
