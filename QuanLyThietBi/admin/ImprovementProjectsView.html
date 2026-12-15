@@ -36,13 +36,17 @@
   .ip-filterbar,.ip-record{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ip-filterbar label:first-child,.ip-record>span:first-child{grid-column:1/-1}
 }
-.ip-range{display:grid;grid-template-columns:repeat(2,minmax(0,180px)) minmax(0,220px) auto;align-items:end;gap:12px}
-.ip-range select{min-width:0;width:100%}.ip-range label{display:grid;gap:5px;min-width:0}
+.ip-range{display:grid;grid-template-columns:repeat(2,minmax(0,180px)) minmax(0,220px) max-content;align-items:end;gap:12px}
+.ip-range select{min-width:0;width:100%}
+.ip-range .plan-date-value,.ip-range select,.ip-range > button{box-sizing:border-box;height:44px}
+.ip-range .plan-date-value{display:flex;align-items:center}
+.ip-range > button{min-width:84px;justify-self:start}
+.ip-range label{display:grid;gap:5px;min-width:0}
 .ip-range .plan-date input[type=date]{position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
 .ip-range .plan-date input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
 .ip-range-error{grid-column:1/-1;margin:0;color:#a22b23}
 .ip-range-error:empty{display:none}
-@media(max-width:560px){.ip-range{grid-template-columns:repeat(2,minmax(0,1fr))}.ip-range > button{justify-self:start}}
+@media(max-width:560px){.ip-range{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script>
 const ImprovementProjects = (() => {
