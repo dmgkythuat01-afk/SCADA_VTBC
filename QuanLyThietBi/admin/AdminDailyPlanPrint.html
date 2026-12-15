@@ -107,8 +107,6 @@ const AdminDailyPlanPrint = (() => {
     }).join("");
     numbers.clear();
     const extraRows = extras.map((job,index)=>'<tr>'+groupCell(extras,index)+'<td class="daily-mark">'+number(job)+'</td><td>'+task(job)+
-      (job.creatorName || job.nguoiTao ? '<small>'+esc(job.creatorName || job.nguoiTao)+
-        (job.lucTao ? ' · ✓ Đã xác nhận '+stamp(job.lucTao) : "")+'</small>' : "")+
       '</td><td>'+(job.ghiChu?'<small>'+esc(job.ghiChu)+'</small>':"")+field("cause:"+job.maViec,"Nguyên nhân phát sinh",job.nguyenNhan || "")+
       '</td><td>'+field("action:"+job.maViec,"Giải pháp",job.giaiPhap || "")+
       '<small>Nhân sự: '+esc(job.people.join(", "))+'</small>'+
