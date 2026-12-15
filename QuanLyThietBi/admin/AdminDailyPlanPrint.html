@@ -72,7 +72,7 @@ const AdminDailyPlanPrint = (() => {
     const created = (planned.length ? planned : extras).map(job=>job.lucTao).filter(value=>Number.isFinite(Date.parse(value))).sort()[0];
     const field = (key,label) => {
       const value = esc(edits.get(key) || "");
-      return printedAt ? value : '<textarea rows="2" maxlength="1500" data-edit="'+esc(key)+'" aria-label="'+label+'">'+value+'</textarea>';
+      return printedAt ? value : '<textarea rows="2" maxlength="1500" data-plan-print-note="'+esc(key)+'" aria-label="'+label+'">'+value+'</textarea>';
     };
     const group = job => esc(job.department.toLocaleUpperCase("vi-VN"));
     const when = job => job.lucDanhGia ? '<small>'+stamp(job.lucDanhGia)+'</small>' : "";
@@ -155,7 +155,7 @@ const AdminDailyPlanPrint = (() => {
     }
     input.addEventListener("change",render);
     preview.addEventListener("input",event=>{
-      if (event.target.dataset.edit) edits.set(event.target.dataset.edit,event.target.value);
+      if (event.target.dataset.planPrintNote) edits.set(event.target.dataset.planPrintNote,event.target.value);
     });
     button.onclick = () => {
       feedback.textContent = "";
