@@ -86,6 +86,10 @@ function teamPlansApi(token, action, payload) {
         }
         extraIds.add(extra.id);
         const text = String(extra.text || "").trim(), note = String(extra.note || "").trim();
+        const cause = String(extra.cause || "").trim(), solution = String(extra.solution || "").trim();
+        if (cause.length > 2000 || solution.length > 2000) {
+          throw Error("Nguyên nhân và giải pháp tối đa 2.000 ký tự mỗi mục.");
+        }
         const assigned = Array.isArray(extra.members) ? [...new Set(extra.members)] : [];
         const people = members.filter(member => assigned.includes(member.id));
         const status = extra.status;
@@ -99,19 +103,35 @@ function teamPlansApi(token, action, payload) {
         if (saved) {
           if (saved.tuNgay !== today || saved.nguoiTao !== name || saved.noiDung !== text ||
               saved.trangThai !== status || saved.ghiChu !== note ||
+              (saved.nguyenNhan || "") !== cause || (saved.giaiPhap || "") !== solution ||
               saved.nguoiThucHien !== JSON.stringify(people)) {
             throw Error("Việc phát sinh đã được lưu với nội dung khác. Hãy tải lại.");
           }
           continue;
         }
-        extraValues.push([group,kind,today,today,id,teamPlanCell_(text),JSON.stringify(people),"",
-          status,teamPlanCell_(note),teamPlanCell_(name),now,teamPlanCell_(name),now,""]);
+        extraValues.push({cause,solution,values:[group,kind,today,today,id,teamPlanCell_(text),JSON.stringify(people),"",
+          status,teamPlanCell_(note),teamPlanCell_(name),now,teamPlanCell_(name),now,""]});
       }
       for (const {job,status,note} of updates) {
         sheet.getRange(job.row,9,1,6).setValues([[status,teamPlanCell_(note),teamPlanCell_(job.nguoiTao),job.lucTao,teamPlanCell_(name),now]]);
       }
       if (extraValues.length) {
-        sheet.getRange(sheet.getLastRow()+1,1,extraValues.length,15).setNumberFormat("@").setValues(extraValues);
+        const headers = sheet.getDataRange().getDisplayValues()[0].slice();
+        const columns = ["nguyenNhan","giaiPhap"].map(key=>{
+          const index = headers.indexOf(key);
+          if (index >= 0) return index;
+          const next = headers.length;
+          sheet.getRange(1,next+1,1,1).setValues([[key]]);
+          headers.push(key);
+          return next;
+        });
+        const rows = extraValues.map(({cause,solution,values})=>{
+          const row = Array.from({length:headers.length},(_,i)=>values[i] || "");
+          row[columns[0]] = teamPlanCell_(cause);
+          row[columns[1]] = teamPlanCell_(solution);
+          return row;
+        });
+        sheet.getRange(sheet.getLastRow()+1,1,rows.length,headers.length).setNumberFormat("@").setValues(rows);
       }
       SpreadsheetApp.flush();
       return {saved:true};
@@ -143,7 +163,7 @@ function teamPlansApi(token, action, payload) {
 function teamPlanRows_(sheet) {
   if (!sheet) throw Error("Thiếu sheet TaiKhoan.");
   const [headers,...rows] = sheet.getDataRange().getDisplayValues();
-  return rows.map((row,index) => Object.assign({row:index+2},Object.fromEntries(headers.map((key,i) => [key.trim(),row[i].trim()]))));
+  return rows.map((row,index) => Object.assign({row:index+2},Object.fromEntries(headers.map((key,i) => [key.trim(),(row[i] || "").trim()]))));
 }
 function teamPlanCell_(value) { return /^[=+@'-]/.test(value) ? "'" + value : value; }
 function teamPlanKey_(value) { return String(value || "").trim().normalize("NFC").toLowerCase(); }

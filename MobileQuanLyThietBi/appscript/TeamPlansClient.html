@@ -291,21 +291,27 @@ const TeamPlans = (() => {
         const card = document.createElement("div");
         card.className = "tp-card";
         card.innerHTML = '<h2>Việc phát sinh '+(index+1)+'</h2>'+
-          '<label>Công việc<textarea rows="2" maxlength="2000" required></textarea></label>'+
+          '<label>Vấn đề<textarea name="problem" rows="2" maxlength="2000" required></textarea></label>'+
+          '<label>Nguyên nhân<textarea name="cause" rows="2" maxlength="2000"></textarea></label>'+
+          '<label>Giải pháp<textarea name="solution" rows="2" maxlength="2000"></textarea></label>'+
           '<details class="tp-picker"><summary>Người thực hiện <span></span></summary><div class="tp-members">'+
           data.members.map(m=>'<label><input type="checkbox" value="'+escape(m.id)+'">'+escape(m.name)+'</label>').join("")+
           '</div></details><label>Kết quả<select><option>Hoàn thành</option><option>Chưa hoàn thành</option></select></label>'+
-          '<label>Lý do<textarea rows="2" maxlength="2000"></textarea></label>'+
+          '<label>Lý do<textarea name="reason" rows="2" maxlength="2000"></textarea></label>'+
           '<div class="tp-actions"><button class="m-secondary" type="button">Xóa việc</button></div>';
-        const [text,note] = card.querySelectorAll("textarea");
+        const [text,cause,solution,note] = card.querySelectorAll("textarea");
         const select = card.querySelector("select"), picker = card.querySelector("details");
         const boxes = [...picker.querySelectorAll("input")];
         text.value = draft.text;
+        cause.value = draft.cause;
+        solution.value = draft.solution;
         note.value = draft.note;
         select.value = draft.status;
         boxes.forEach(box => { box.checked = draft.members.includes(box.value); });
         const sync = () => {
           draft.text = text.value;
+          draft.cause = cause.value;
+          draft.solution = solution.value;
           draft.status = select.value;
           draft.note = note.value;
           draft.members = boxes.filter(box => box.checked).map(box => box.value);
@@ -327,7 +333,7 @@ const TeamPlans = (() => {
     }
     add.onclick = () => {
       if (busy || extraDrafts.length >= 50) return;
-      extraDrafts.push({id:crypto.randomUUID(),text:"",note:"",status:"Hoàn thành",members:data.members.map(m=>m.id)});
+      extraDrafts.push({id:crypto.randomUUID(),text:"",cause:"",solution:"",note:"",status:"Hoàn thành",members:data.members.map(m=>m.id)});
       render();
       list.lastElementChild.querySelector("textarea").focus();
     };
@@ -410,7 +416,7 @@ const TeamPlans = (() => {
         return;
       }
       const extras = extrasList ? extraDrafts.map(item => ({
-        ...item,text:item.text.trim(),note:item.status === "Hoàn thành" ? "" : item.note.trim(),members:item.members.slice()
+        ...item,text:item.text.trim(),cause:item.cause.trim(),solution:item.solution.trim(),note:item.status === "Hoàn thành" ? "" : item.note.trim(),members:item.members.slice()
       })) : [];
       const invalidExtra = extras.findIndex(item => !item.text || !item.members.length ||
         (item.status === "Chưa hoàn thành" && !item.note));
@@ -419,7 +425,7 @@ const TeamPlans = (() => {
         message.textContent = "Việc phát sinh " + (invalidExtra+1) + (!item.text ? " chưa có nội dung." :
           !item.members.length ? " chưa chọn người thực hiện." : " chưa ghi lý do.");
         (!item.text ? card.querySelector("textarea") : !item.members.length ? card.querySelector("summary") :
-          card.querySelectorAll("textarea")[1]).focus();
+          card.querySelector("textarea[name=reason]")).focus();
         return;
       }
       if (items.length || extras.length) save(form,"reviewBatch",{kind,items,extras,day:data.today},message);

@@ -70,8 +70,8 @@ const AdminDailyPlanPrint = (() => {
     const planned = jobs.filter(job=>!job.extra).sort(byGroup);
     const extras = jobs.filter(job=>job.extra).sort(byGroup);
     const created = (planned.length ? planned : extras).map(job=>job.lucTao).filter(value=>Number.isFinite(Date.parse(value))).sort()[0];
-    const field = (key,label) => {
-      const value = esc(edits.get(key) || "");
+    const field = (key,label,initial = "") => {
+      const value = esc(edits.get(key) ?? initial);
       return printedAt ? value : '<textarea rows="2" maxlength="1500" data-plan-print-note="'+esc(key)+'" aria-label="'+label+'">'+value+'</textarea>';
     };
     const group = job => esc(job.department.toLocaleUpperCase("vi-VN"));
@@ -107,11 +107,11 @@ const AdminDailyPlanPrint = (() => {
     }).join("");
     numbers.clear();
     const extraRows = extras.map((job,index)=>'<tr>'+groupCell(extras,index)+'<td class="daily-mark">'+number(job)+'</td><td>'+task(job)+
-      '<small>Nhân sự · '+esc(job.people.join(", "))+'</small>'+
       (job.creatorName || job.nguoiTao ? '<small>'+esc(job.creatorName || job.nguoiTao)+
         (job.lucTao ? ' · ✓ Đã xác nhận '+stamp(job.lucTao) : "")+'</small>' : "")+
-      '</td><td>'+(job.ghiChu?'<small>'+esc(job.ghiChu)+'</small>':"")+field("cause:"+job.maViec,"Nguyên nhân phát sinh")+
-      '</td><td>'+field("action:"+job.maViec,"Biện pháp xử lý")+
+      '</td><td>'+(job.ghiChu?'<small>'+esc(job.ghiChu)+'</small>':"")+field("cause:"+job.maViec,"Nguyên nhân phát sinh",job.nguyenNhan || "")+
+      '</td><td>'+field("action:"+job.maViec,"Giải pháp",job.giaiPhap || "")+
+      '<small>Nhân sự: '+esc(job.people.join(", "))+'</small>'+
       '<strong class="'+(job.trangThai==="Hoàn thành"?"daily-check":"daily-no")+'">'+
       (job.trangThai==="Hoàn thành" || job.trangThai==="Chưa hoàn thành" ? "✓ " : "")+esc(job.trangThai || "Chưa đánh giá")+
       '</strong>'+when(job)+(reviewer(job)?'<small>'+reviewer(job)+'</small>':"")+'</td></tr>').join("");
@@ -126,7 +126,7 @@ const AdminDailyPlanPrint = (() => {
       '<tr><th>Hoàn thành</th><th>Chưa hoàn thành</th><th>QC xác nhận</th></tr></thead><tbody>'+
       (rows || '<tr><td colspan="9">Không có công việc trong kế hoạch.</td></tr>')+'</tbody></table>'+
       '<h2 class="daily-section">3. PHÁT SINH:</h2><table><colgroup><col style="width:7%"><col style="width:4%"><col style="width:27%"><col style="width:23%"><col style="width:39%"></colgroup>'+
-      '<thead><tr><th>Nhóm</th><th colspan="2">Vấn đề</th><th>Nguyên nhân</th><th>Biện pháp</th></tr></thead><tbody>'+
+      '<thead><tr><th>Nhóm</th><th colspan="2">Vấn đề</th><th>Nguyên nhân</th><th>Giải pháp</th></tr></thead><tbody>'+
       extraRows+Array.from({length:Math.max(0,3-extras.length)},()=>'<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>').join("")+'</tbody></table>'+
       '<div class="daily-footer"><div class="daily-notes">'+field("general","Ghi chú chung")+'</div>'+
       '<div class="daily-sign"><strong>Lập kế hoạch</strong><span>'+esc(admin)+'</span><small>'+
