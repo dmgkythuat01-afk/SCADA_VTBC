@@ -45,16 +45,33 @@ function improvementMobile(token, action, input) {
       if (!["image/jpeg","image/png","image/webp"].includes(blob.getContentType())) throw Error("Ảnh không hợp lệ.");
       return "data:"+blob.getContentType()+";base64,"+Utilities.base64Encode(blob.getBytes());
     }
-    if (action !== "report") throw Error("Thao tác không hợp lệ.");
+    if (!["report","updateStatus"].includes(action)) throw Error("Thao tác không hợp lệ.");
     const project = projects.find(item=>item.id===p.projectId);
     const task = p.taskId ? mine.find(item=>item.id===p.taskId && item.duAnId===p.projectId) : null;
     if (!project || project.trangThai==="Đã đóng" || (p.taskId ? !task : !owned.has(p.projectId))) {
       throw Error("Bạn không thể cập nhật công việc hoặc dự án này.");
     }
+    const statuses = ["Chưa bắt đầu","Đang làm","Tạm dừng","Hoàn thành"];
+    const taskSheet = book.getSheetByName("DuAnCongViec");
+    const taskRow = task ? taskSheet.getRange(2,1,taskSheet.getLastRow()-1,1).getDisplayValues().findIndex(row=>row[0]===task.id)+2 : 0;
+    if (task && taskRow < 2) throw Error("Không tìm thấy đầu việc.");
+    if (action === "updateStatus") {
+      if (!task || !statuses.includes(p.status)) throw Error("Chọn trạng thái hợp lệ cho đầu việc của bạn.");
+      const completedAt = p.status==="Hoàn thành" ? task.lucHoanThanh || new Date().toISOString() : "";
+      if (task.trangThai !== p.status || task.lucHoanThanh !== completedAt) {
+        const range = taskSheet.getRange(taskRow,6,1,4);
+        const [values] = range.getValues();
+        values[0] = p.status;
+        values[3] = completedAt;
+        range.setValues([values]);
+        SpreadsheetApp.flush();
+      }
+      return {status:p.status,completedAt};
+    }
     if (!/^[a-f0-9-]{36}$/i.test(p.id || "")) throw Error("Mã báo cáo không hợp lệ.");
     const summary = String(p.description || "").trim(), blockers = String(p.blockers || "").trim();
-    const statuses = ["Chưa bắt đầu","Đang làm","Tạm dừng","Hoàn thành"];
-    if (!summary || summary.length>2500 || blockers.length>2000 || (task && !statuses.includes(p.status))) {
+    const changeStatus = task && p.status != null;
+    if (!summary || summary.length>2500 || blockers.length>2000 || (changeStatus && !statuses.includes(p.status))) {
       throw Error("Kiểm tra nội dung báo cáo và trạng thái.");
     }
     if (reports.some(report=>report.id===p.id && norm(report.nguoiGui)===actor)) return {ok:true};
@@ -73,9 +90,6 @@ function improvementMobile(token, action, input) {
     const safe = values => values.map(value=>/^[=+\-@]/.test(value) ? "'"+value : value);
     const reportSheet = book.getSheetByName("DuAnBaoCao");
     const photoSheet = book.getSheetByName("DuAnAnhBaoCao");
-    const taskSheet = book.getSheetByName("DuAnCongViec");
-    const taskRow = task ? taskSheet.getRange(2,1,taskSheet.getLastRow()-1,1).getDisplayValues().findIndex(row=>row[0]===task.id)+2 : 0;
-    if (task && taskRow < 2) throw Error("Không tìm thấy đầu việc.");
     const created = [];
     const reportRow = reportSheet.getLastRow()+1, photoRow = photoSheet.getLastRow()+1;
     let wroteReport = false, wrotePhotos = false, wroteTask = false;
@@ -97,8 +111,8 @@ function improvementMobile(token, action, input) {
       }
       wroteReport = true;
       reportSheet.getRange(reportRow,1,1,8).setNumberFormat("@")
-        .setValues([safe([p.id,project.id,task?.id || "",summary,blockers,task ? p.status : "",actor,now])]);
-      if (task) {
+        .setValues([safe([p.id,project.id,task?.id || "",summary,blockers,task ? (changeStatus ? p.status : task.trangThai) : "",actor,now])]);
+      if (changeStatus) {
         wroteTask = true;
         taskSheet.getRange(taskRow,6).setValue(p.status);
         taskSheet.getRange(taskRow,9).setNumberFormat("@")

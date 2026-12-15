@@ -14,6 +14,12 @@
 .mp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
 .mp-card-action{margin-block:14px;padding-block:2px}
 .mp-card-action .m-primary{min-height:44px;padding-inline:18px;border-radius:10px}
+.mp-status-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-top:12px}
+.mp-status-form label{display:grid;gap:4px;min-width:0}
+.mp-status-form select{box-sizing:border-box;width:100%;min-width:0;min-height:44px}
+.mp-status-form button{min-height:44px}
+.mp-status-message{color:#176349}
+.mp-status-message:empty{display:none}
 .mp-report{border-top:1px solid #dce8e1;padding-top:9px}
 .mp-form label{display:grid;gap:5px;min-width:0}
 .mp-form textarea,.mp-form select,.mp-form input{width:100%;box-sizing:border-box}
@@ -26,9 +32,9 @@ const MobileImprovement = (() => {
   const esc = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const date = value => value ? value.split("-").reverse().join("/") : "—";
   const time = value => value ? esc(new Date(value).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})) : "";
-  let root, rpc, data, active = false, tab = "tasks", generation = 0, editor = null, busy = false;
+  let root, rpc, data, active = false, tab = "tasks", generation = 0, editor = null, busy = false, updatedTask = "";
   function close() { active = false; generation++; editor = null; busy = false; }
-  function reset() { close(); data = null; tab = "tasks"; }
+  function reset() { close(); data = null; tab = "tasks"; updatedTask = ""; }
   function open(container,request) {
     root = container;
     rpc = request;
@@ -74,9 +80,15 @@ const MobileImprovement = (() => {
       const project = projectById.get(task.duAnId);
       if (!project) return "";
       return '<article class="mp-card"><h3>'+esc(task.noiDung)+'</h3><p class="mp-meta">'+esc(project.tenDuAn)+
-        (project.tenXuong ? ' · '+esc(project.tenXuong) : '')+'</p><p>Hạn: '+deadline(task.hanCongViec,taskLate(task))+
-        ' · '+esc(task.trangThai)+'</p>'+
-        (task.mine && project.trangThai!=="Đã đóng" ? '<div class="mp-actions mp-card-action"><button type="button" class="m-primary" data-mp-task="'+esc(task.id)+'">Cập nhật</button></div>' : '')+
+        (project.tenXuong ? ' · '+esc(project.tenXuong) : '')+'</p><p>Hạn: <span class="mp-task-deadline'+(taskLate(task)?" mp-late":"")+'">'+date(task.hanCongViec)+
+        (taskLate(task)?" · Quá hạn":"")+'</span> · <span class="mp-task-state">'+esc(task.trangThai)+'</span></p>'+
+        (task.mine && project.trangThai!=="Đã đóng" ?
+          '<form class="mp-status-form" data-task="'+esc(task.id)+'">'+
+          '<label>Trạng thái<select name="status">'+states.map(state=>
+            '<option'+(state===task.trangThai?" selected":"")+'>'+state+'</option>').join("")+'</select></label>'+
+          '<button type="submit" class="m-primary" disabled>Cập nhật</button></form>'+
+          '<p class="mp-status-message" role="status">'+(updatedTask===task.id?"Đã cập nhật trạng thái.":"")+'</p>'+
+          '<div class="mp-actions mp-card-action"><button type="button" class="m-secondary" data-mp-task="'+esc(task.id)+'">Gửi báo cáo</button></div>' : '')+
         history(project.id,task.id)+'</article>';
     };
     let content = "";
@@ -114,10 +126,9 @@ const MobileImprovement = (() => {
       }).join("") || '<p class="mp-card">Chưa có mục sắp đến hạn hoặc quá hạn.</p>';
     }
     const task = editor?.taskId ? tasks.find(row=>row.id===editor.taskId) : null;
-    const editMarkup = editor ? '<section class="mp-card"><h2>'+ (task ? "Cập nhật đầu việc" : "Báo cáo dự án")+'</h2>'+
+    const editMarkup = editor ? '<section class="mp-card"><h2>'+ (task ? "Báo cáo đầu việc" : "Báo cáo dự án")+'</h2>'+
       '<p class="mp-text">'+esc(task?.noiDung || projectById.get(editor.projectId)?.tenDuAn)+'</p>'+
-      '<form class="mp-form">'+(task ? '<label>Trạng thái<select name="status">'+states.map(state=>
-        '<option'+(state===task.trangThai?" selected":"")+'>'+state+'</option>').join("")+'</select></label>' : '')+
+      '<form class="mp-form">'+
       '<label>Nội dung báo cáo<textarea rows="3" name="description" maxlength="2500" required></textarea></label>'+
       '<label>Vướng mắc<textarea rows="2" name="blockers" maxlength="2000"></textarea></label>'+
       '<label>Ảnh báo cáo<input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple></label>'+
@@ -129,6 +140,46 @@ const MobileImprovement = (() => {
     root.innerHTML = '<section class="mp-shell"><h1 class="m-title">Dự án</h1><div class="mp-tabs" aria-label="Dự án">'+
       Object.entries(tabs).map(([key,label])=>'<button type="button" data-mp-tab="'+key+'" aria-pressed="'+(key===tab)+'">'+label+'</button>').join("")+
       '</div>'+editMarkup+'<div class="mp-list">'+content+'</div></section>';
+    for (const statusForm of root.querySelectorAll(".mp-status-form")) {
+      const item = tasks.find(row=>row.id===statusForm.dataset.task);
+      const select = statusForm.elements.status, button = statusForm.querySelector("button");
+      const message = statusForm.nextElementSibling;
+      select.onchange = () => {
+        button.disabled = select.value===item.trangThai;
+        message.textContent = "";
+      };
+      statusForm.onsubmit = async event => {
+        event.preventDefault();
+        if (busy || button.disabled) return;
+        const current = generation;
+        busy = button.disabled = select.disabled = true;
+        message.classList.remove("mp-late");
+        message.textContent = "Đang cập nhật…";
+        try {
+          const result = await rpc("updateStatus",{projectId:item.duAnId,taskId:item.id,status:select.value});
+          if (current !== generation || !active) return;
+          item.trangThai = result.status;
+          item.lucHoanThanh = result.completedAt;
+          updatedTask = item.id;
+          // Keep the card in place and avoid clearing any open report form.
+          statusForm.parentElement.querySelector(".mp-task-state").textContent = result.status;
+          const late = statusForm.parentElement.querySelector(".mp-task-deadline");
+          late.classList.toggle("mp-late",taskLate(item));
+          late.textContent = date(item.hanCongViec)+(taskLate(item)?" · Quá hạn":"");
+          message.textContent = "Đã cập nhật trạng thái.";
+        } catch (error) {
+          if (current === generation && active) {
+            message.classList.add("mp-late");
+            message.textContent = error.message;
+          }
+        } finally {
+          if (current === generation) {
+            busy = select.disabled = false;
+            button.disabled = select.value===item.trangThai;
+          }
+        }
+      };
+    }
     const form = root.querySelector(".mp-form");
     if (form) form.onsubmit = event => { event.preventDefault(); submit(form); };
     root.querySelector(".mp-shell").onclick = async event=>{
@@ -188,7 +239,7 @@ const MobileImprovement = (() => {
         reader.readAsDataURL(file);
       })));
       if (current !== generation) return;
-      await rpc("report",{...editor,description:values.get("description"),blockers:values.get("blockers"),status:values.get("status"),files:images});
+      await rpc("report",{...editor,description:values.get("description"),blockers:values.get("blockers"),files:images});
       if (current !== generation) return;
       editor = null;
       busy = false;
