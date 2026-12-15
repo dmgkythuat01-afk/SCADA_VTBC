@@ -14,10 +14,18 @@
 .mp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:9px}
 .mp-card-action{margin-block:14px;padding-block:2px}
 .mp-card-action .m-primary{min-height:44px;padding-inline:18px;border-radius:10px}
-.mp-status-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-top:12px}
+.mp-status-form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:8px;margin-block:12px}
 .mp-status-form label{display:grid;gap:4px;min-width:0}
 .mp-status-form select{box-sizing:border-box;width:100%;min-width:0;min-height:44px}
-.mp-status-form button{min-height:44px}
+.mp-status-form button{min-height:44px;white-space:nowrap}
+.mp-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mp-filters label{display:grid;gap:5px;min-width:0}
+.mp-filters select{box-sizing:border-box;width:100%;min-width:0;min-height:44px}
+@media(max-width:520px){
+  .mp-status-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mp-status-form label{grid-column:1/-1}
+  .mp-status-form button{width:100%;padding-inline:5px}
+}
 .mp-status-message{color:#176349}
 .mp-status-message:empty{display:none}
 .mp-report{border-top:1px solid #dce8e1;padding-top:9px}
@@ -33,8 +41,9 @@ const MobileImprovement = (() => {
   const date = value => value ? value.split("-").reverse().join("/") : "—";
   const time = value => value ? esc(new Date(value).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})) : "";
   let root, rpc, data, active = false, tab = "tasks", generation = 0, editor = null, busy = false, updatedTask = "";
+  let workshopFilter = "", projectFilter = "";
   function close() { active = false; generation++; editor = null; busy = false; }
-  function reset() { close(); data = null; tab = "tasks"; updatedTask = ""; }
+  function reset() { close(); data = null; tab = "tasks"; updatedTask = ""; workshopFilter = projectFilter = ""; }
   function open(container,request) {
     root = container;
     rpc = request;
@@ -86,14 +95,32 @@ const MobileImprovement = (() => {
           '<form class="mp-status-form" data-task="'+esc(task.id)+'">'+
           '<label>Trạng thái<select name="status">'+states.map(state=>
             '<option'+(state===task.trangThai?" selected":"")+'>'+state+'</option>').join("")+'</select></label>'+
-          '<button type="submit" class="m-primary" disabled>Cập nhật</button></form>'+
-          '<p class="mp-status-message" role="status">'+(updatedTask===task.id?"Đã cập nhật trạng thái.":"")+'</p>'+
-          '<div class="mp-actions mp-card-action"><button type="button" class="m-secondary" data-mp-task="'+esc(task.id)+'">Gửi báo cáo</button></div>' : '')+
+          '<button type="submit" class="m-primary" disabled>Cập nhật</button>'+
+          '<button type="button" class="m-secondary" data-mp-task="'+esc(task.id)+'">Gửi báo cáo</button></form>'+
+          '<p class="mp-status-message" role="status">'+(updatedTask===task.id?"Đã cập nhật trạng thái.":"")+'</p>' : '')+
         history(project.id,task.id)+'</article>';
     };
     let content = "";
     if (tab === "tasks") {
-      content = taskList.filter(task=>task.mine).map(taskCard).join("") || '<p class="mp-card">Chưa có đầu việc được giao.</p>';
+      const mine = taskList.filter(task=>task.mine);
+      const projectIds = new Set(mine.map(task=>task.duAnId));
+      const myProjects = projects.filter(project=>projectIds.has(project.id));
+      const workshops = [...new Set(myProjects.map(project=>project.tenXuong).filter(Boolean))]
+        .sort((a,b)=>a.localeCompare(b,"vi"));
+      if (workshopFilter && !workshops.includes(workshopFilter)) workshopFilter = "";
+      const available = myProjects.filter(project=>!workshopFilter || project.tenXuong===workshopFilter)
+        .sort((a,b)=>a.tenDuAn.localeCompare(b.tenDuAn,"vi"));
+      const availableIds = new Set(available.map(project=>project.id));
+      if (projectFilter && !availableIds.has(projectFilter)) projectFilter = "";
+      const option = (id,label,selected) => '<option value="'+esc(id)+'"'+(id===selected?" selected":"")+'>'+esc(label)+'</option>';
+      const cards = mine.filter(task=>availableIds.has(task.duAnId) && (!projectFilter || task.duAnId===projectFilter))
+        .map(taskCard).join("");
+      content = '<div class="mp-card mp-filters"><label>Xưởng<select data-mp-workshop>'+
+        option("","Tất cả xưởng",workshopFilter)+workshops.map(value=>option(value,value,workshopFilter)).join("")+
+        '</select></label><label>Dự án<select data-mp-project-filter>'+
+        option("","Tất cả dự án",projectFilter)+available.map(item=>option(item.id,item.tenDuAn,projectFilter)).join("")+
+        '</select></label></div>'+(cards || '<p class="mp-card">'+
+          (mine.length ? "Không có đầu việc phù hợp với bộ lọc." : "Chưa có đầu việc được giao.")+'</p>');
     } else if (tab === "owned") {
       content = projects.filter(project=>project.mine).map(project=>{
         const assigned = taskList.filter(task=>task.duAnId===project.id);
@@ -140,9 +167,21 @@ const MobileImprovement = (() => {
     root.innerHTML = '<section class="mp-shell"><h1 class="m-title">Dự án</h1><div class="mp-tabs" aria-label="Dự án">'+
       Object.entries(tabs).map(([key,label])=>'<button type="button" data-mp-tab="'+key+'" aria-pressed="'+(key===tab)+'">'+label+'</button>').join("")+
       '</div>'+editMarkup+'<div class="mp-list">'+content+'</div></section>';
+    const workshopSelect = root.querySelector("[data-mp-workshop]");
+    const projectSelect = root.querySelector("[data-mp-project-filter]");
+    if (workshopSelect) workshopSelect.onchange = () => {
+      if (busy) { workshopSelect.value = workshopFilter; return; }
+      workshopFilter = workshopSelect.value;
+      render();
+    };
+    if (projectSelect) projectSelect.onchange = () => {
+      if (busy) { projectSelect.value = projectFilter; return; }
+      projectFilter = projectSelect.value;
+      render();
+    };
     for (const statusForm of root.querySelectorAll(".mp-status-form")) {
       const item = tasks.find(row=>row.id===statusForm.dataset.task);
-      const select = statusForm.elements.status, button = statusForm.querySelector("button");
+      const select = statusForm.elements.status, button = statusForm.querySelector("[type=submit]");
       const message = statusForm.nextElementSibling;
       select.onchange = () => {
         button.disabled = select.value===item.trangThai;
