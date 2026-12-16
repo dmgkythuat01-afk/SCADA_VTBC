@@ -24,6 +24,17 @@
 .tp .tp-review [aria-invalid=true]{border-color:#a84722}
 .tp-history-success{color:#176c40}
 .tp-history-incomplete{color:#a32626}
+.tp .tp-editor{gap:8px}
+.tp-editor label{gap:4px}
+.tp-editor textarea{box-sizing:border-box;min-height:64px;resize:vertical}
+.tp-editor-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:8px}
+.tp-editor-options label,.tp-editor-options select{min-width:0}
+.tp .tp-date-pick input[type=date]::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+@media (hover:hover) and (pointer:fine){
+  .tp-date-pick .tp-date-value{display:none}
+  .tp .tp-date-pick input[type=date]{position:static;height:auto;opacity:1;cursor:text}
+  .tp .tp-date-pick input[type=date]::-webkit-calendar-picker-indicator{position:static;width:auto;height:auto}
+}
 </style>
 <script>
 const TeamPlans = (() => {
@@ -135,14 +146,15 @@ const TeamPlans = (() => {
     body.append(form,list);
   }
   function editor(weekly,start) {
-    const card = document.createElement("form"); card.className = "tp-card";
+    const card = document.createElement("form"); card.className = "tp-card tp-editor";
     const continued = data.carryOptions || [];
-    card.innerHTML = '<label>Công việc<textarea rows="3" maxlength="2000" required></textarea></label>'+
-      (!weekly && continued.length ? '<label>Việc làm tiếp<select name="carrySource"><option value="">Chọn nếu cần</option>'+continued.map(j=>'<option value="'+escape(j.maViec)+'">'+escape(date(j.denNgay) + ' · ' + j.noiDung)+'</option>').join("")+'</select></label>' : "")+
+    card.innerHTML = '<label>Công việc<textarea rows="2" maxlength="2000" required></textarea></label>'+
+      (!weekly ? '<div class="tp-editor-options">'+
+      (continued.length ? '<label>Việc làm tiếp<select name="carrySource"><option value="">Chọn nếu cần</option>'+continued.map(j=>'<option value="'+escape(j.maViec)+'">'+escape(date(j.denNgay) + ' · ' + j.noiDung)+'</option>').join("")+'</select></label>' : "")+
+      '<label>Phân loại<select name="classification"><option>Công việc</option><option>Thuê ngoài</option></select></label></div>' : "")+
       (weekly ? '<div class="tp-dates tp-date-range">'+
         ["from","to"].map((name,i)=>'<label>'+(i?"Đến ngày":"Từ ngày")+
           dateInput(name,start,data.sunday,i ? data.sunday : start)+'</label>').join("")+'</div>' : "")+
-      (!weekly ? '<label>Phân loại<select name="classification"><option>Công việc</option><option>Thuê ngoài</option></select></label>' : "")+
       '<details class="tp-picker"><summary>Người thực hiện <span></span></summary><div class="tp-members">'+
       data.members.map(m=>'<label><input type="checkbox" checked value="'+escape(m.id)+'">'+escape(m.name)+'</label>').join("")+
       '</div></details><button type="submit" class="m-primary tp-add-task">Thêm vào danh sách</button>';
