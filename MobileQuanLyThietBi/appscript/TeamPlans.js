@@ -33,6 +33,7 @@ function teamPlansApi(token, action, payload) {
       if (payload.period !== start) throw Error("Kỳ đăng ký đã đổi. Vui lòng tải lại.");
       if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > 50) throw Error("Nhập từ 1 đến 50 công việc.");
       const sourceIds = new Set();
+      const classifications = [];
       const sources = teamPlanCarryOptions_(jobs, today);
       const values = payload.items.map(item => {
         const source = item.source ? sources.find(j => j.maViec === item.source) : null;
@@ -43,9 +44,28 @@ function teamPlansApi(token, action, payload) {
         if (!text || text.length > 2000 || !ids.length || ids.some(id => !members.some(m => m.id === id))) throw Error("Kiểm tra nội dung và người thực hiện của từng việc.");
         const from = weekly ? item.from : start, to = weekly ? item.to : end;
         if (!teamPlanValidDate_(from) || !teamPlanValidDate_(to) || from < start || to > end || from > to) throw Error("Khoảng thực hiện phải nằm trong tuần đăng ký.");
+        const classification = item.classification ?? source?.phanLoai ?? "Công việc";
+        if (!weekly && !["Công việc","Thuê ngoài"].includes(classification)) {
+          throw Error("Phân loại công việc không hợp lệ.");
+        }
+        classifications.push(classification);
         return [group,payload.kind,from,to,Utilities.getUuid(),teamPlanCell_(text),JSON.stringify(members.filter(m => ids.includes(m.id))),source ? source.maViec : "","","",teamPlanCell_(name),now,"","",payload.requestId];
       });
-      sheet.getRange(sheet.getLastRow()+1,1,values.length,15).setNumberFormat("@").setValues(values);
+      let width = 15;
+      if (!weekly) {
+        const headers = sheet.getDataRange().getDisplayValues()[0];
+        let column = headers.indexOf("phanLoai");
+        if (column < 0) {
+          column = headers.length;
+          sheet.getRange(1,column+1,1,1).setValues([["phanLoai"]]);
+        }
+        width = Math.max(width,column+1);
+        values.forEach((row,i)=>{
+          while (row.length < width) row.push("");
+          row[column] = classifications[i];
+        });
+      }
+      sheet.getRange(sheet.getLastRow()+1,1,values.length,width).setNumberFormat("@").setValues(values);
       SpreadsheetApp.flush();
       return {saved:true};
     }
@@ -192,7 +212,7 @@ function teamPlanCarryOptions_(jobs, today) {
   return jobs.filter(job => job.loai === "day" && job.denNgay <= today &&
     job.trangThai === "Chưa hoàn thành" && !continued.has(job.maViec))
     .sort((a,b) => a.denNgay.localeCompare(b.denNgay))
-    .map(({maViec, noiDung, denNgay}) => ({maViec, noiDung, denNgay}));
+    .map(({maViec, noiDung, denNgay, phanLoai}) => ({maViec, noiDung, denNgay, ...(phanLoai === "Thuê ngoài" ? {phanLoai} : {})}));
 }
 
 function teamPlanMonday_(day) {

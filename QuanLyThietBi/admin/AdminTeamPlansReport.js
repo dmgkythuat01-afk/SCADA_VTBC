@@ -16,7 +16,7 @@ function adminTeamPlansReport(token, filters) {
   const jobs = [];
   for (const row of rows) {
     const job = Object.fromEntries(fields.map((field,i) => [field,row[index[i]].trim()]));
-    for (const key of ["nguyenNhan","giaiPhap"]) job[key] = (row[headers.indexOf(key)] || "").trim();
+    for (const key of ["nguyenNhan","giaiPhap","phanLoai"]) job[key] = (row[headers.indexOf(key)] || "").trim();
     if (!job.maViec || job.nhom.startsWith("DELETED:") || !["day","week"].includes(job.loai) || (mode !== "overview" && job.loai !== mode) ||
         !valid(job.tuNgay) || !valid(job.denNgay)) continue;
     const start = new Date(job.tuNgay), end = new Date(job.denNgay);

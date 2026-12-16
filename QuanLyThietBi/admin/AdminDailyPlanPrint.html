@@ -67,20 +67,22 @@ const AdminDailyPlanPrint = (() => {
   function paper(day, jobs, admin, edits, printedAt, isWeek = false) {
     const [plan,weekly] = codes(day);
     const byGroup = (a,b) => a.department.localeCompare(b.department,"vi") || a.leader.localeCompare(b.leader,"vi");
-    const planned = jobs.filter(job=>!job.extra).sort(byGroup);
+    const outsourced = job => !isWeek && !job.extra && job.phanLoai === "Thuê ngoài";
+    const planned = jobs.filter(job=>!job.extra).sort((a,b)=>
+      Number(outsourced(a))-Number(outsourced(b)) || byGroup(a,b));
     const extras = jobs.filter(job=>job.extra).sort(byGroup);
     const created = (planned.length ? planned : extras).map(job=>job.lucTao).filter(value=>Number.isFinite(Date.parse(value))).sort()[0];
     const field = (key,label,initial = "") => {
       const value = esc(edits.get(key) ?? initial);
       return printedAt ? value : '<textarea rows="2" maxlength="1500" data-plan-print-note="'+esc(key)+'" aria-label="'+label+'">'+value+'</textarea>';
     };
-    const group = job => esc(job.department.toLocaleUpperCase("vi-VN"));
+    const group = job => outsourced(job) ? "Thuê ngoài" : esc(job.department.toLocaleUpperCase("vi-VN"));
     const when = job => job.lucDanhGia ? '<small>'+stamp(job.lucDanhGia)+'</small>' : "";
     const reviewer = job => esc(job.reviewerName || job.nguoiDanhGia || "");
     const tick = (job,done) => job.trangThai === (done ? "Hoàn thành" : "Chưa hoàn thành")
       ? (reviewer(job) ? '<small>'+reviewer(job)+'</small>' : "")+'<strong class="'+(done?"daily-check":"daily-no")+'">✓</strong>'+when(job) : "";
     const task = job => esc(job.noiDung);
-    const groupKey = job => JSON.stringify([job.department,job.leader]);
+    const groupKey = job => outsourced(job) ? "outsourced" : JSON.stringify([job.department,job.leader]);
     function groupCell(list, index) {
       const key = groupKey(list[index]);
       if (index && groupKey(list[index-1]) === key) return "";
